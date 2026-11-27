@@ -8,6 +8,8 @@ use App\Http\Livewire\FrontOrganizations\Building\Unets\TypesUnite\TypsUnitsInde
 use App\Http\Livewire\FrontOrganizations\Building\Unets\UnitsCreate;
 use App\Http\Livewire\FrontOrganizations\Building\Unets\UnitsIndex;
 use App\Http\Livewire\FrontOrganizations\Contracts\Contracs;
+use App\Http\Livewire\FrontOrganizations\Contracts\ContracsActive;
+use App\Http\Livewire\FrontOrganizations\Contracts\ContracsExpiring;
 use App\Http\Livewire\FrontOrganizations\Contracts\ContractsCreate;
 use App\Http\Livewire\FrontOrganizations\Owner\Agents\OwnersAgents;
 use App\Http\Livewire\FrontOrganizations\Owner\Createowner;
@@ -72,6 +74,18 @@ Route::domain('{subdomain}.' . config('services.tenant.domain'))
               Route::livewire('/Tenants/contracts', Contracs::class)->name('Contracs-all');
               
               Route::livewire('/Tenants/ContractsCreate', ContractsCreate::class)->name('ContractsCreate');
+
+           
+           
+        });
+         Route::prefix('contracts')->name('contracts.')->group(function () {
+        
+            // قائمه العقود
+           Route::livewire('contracts', Contracs::class)->name('Contracs-all');
+              
+            Route::livewire('/Contracts/ContractsCreate', ContractsCreate::class)->name('ContractsCreate');
+            Route::livewire('/Contracts/Contracts-active', ContracsActive::class)->name('Contracts-active');
+            Route::livewire('/Contracts/ContracsExpiring', ContracsExpiring::class)->name('ContracsExpiring');
 
            
            

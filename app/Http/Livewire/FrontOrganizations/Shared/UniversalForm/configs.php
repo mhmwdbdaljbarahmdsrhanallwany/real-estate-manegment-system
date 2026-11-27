@@ -1212,12 +1212,24 @@ return [
         'tenant_scoped' => true,
         'allow_shared'  => false,
 
+
         'title'              => 'إدارة المباني',
         'subtitle'           => 'إدارة المباني والعمارات والمواقع والمواصفات العقارية',
         'icon'               => 'fas fa-building',
         'entity_name'        => 'المباني والعقارات',
         'entity_singular'    => 'مبنى',
         'btn_add_main'       => 'إضافة مبنى',
+
+        'ownership' => [
+            'enabled'            => true,
+            'type_field'         => 'ownership_type',
+            'foreign_key'        => 'owner_id',
+
+            'organization_value' => 'organization',
+            'owner_value'        => 'owner',
+
+            'default'            => 'organization',
+        ],
 
         'status' => [
             'column'      => 'is_active',
@@ -1273,11 +1285,13 @@ return [
         'lookups' => [
 
             'owner_id' => [
-                'table'   => 'owners',
-                'key'     => 'owner_id',
-                'display' => 'full_name',
+                'table'               => 'owners',
+                'key'                 => 'owner_id',
+                'display'             => 'full_name',
+                'organization_column' => 'organization_id',
+                'soft_deletes'        => true,
+                'deleted_at_column'   => 'deleted_at',
             ],
-
             'unit_types' => [
                 'table'   => 'unit_types',
                 'key'     => 'type_id',
@@ -1603,14 +1617,36 @@ return [
             ],
 
             [
+                'key'      => 'ownership_type',
+                'label'    => 'نوع ملكية المبنى',
+                'type'     => 'select',
+                'virtual'  => true,
+                'default'  => 'organization',
+                'required' => true,
+                'icon'     => 'fas fa-house-user',
+
+                'options' => [
+                    [
+                        'value' => 'organization',
+                        'label' => 'مملوك للمؤسسة مباشرة',
+                    ],
+                    [
+                        'value' => 'owner',
+                        'label' => 'مملوك لأحد ملاك المؤسسة',
+                    ],
+                ],
+            ],
+
+            [
                 'key'      => 'owner_id',
                 'label'    => 'مالك المبنى',
                 'type'     => 'select',
                 'lookup'   => 'owner_id',
                 'icon'     => 'fas fa-user',
-                'required' => true,
-                'hint'     => 'اختر المالك المسجل لهذا المبنى.',
-                'help'     => 'اختر المالك المسجل لهذا المبنى.',
+                'required' => false,
+                'rules'    => ['nullable'],
+                'hint'     => 'اختر المالك إذا كان المبنى تابعاً لأحد ملاك المؤسسة.',
+                'help'     => 'يصبح اختيار المالك إلزامياً عند تحديد أن المبنى مملوك لأحد الملاك.',
             ],
 
             [
@@ -1891,17 +1927,23 @@ return [
             ],
         ],
 
+
+
         'filters' => [
+
+            // =====================================================
+            // 1. الفلاتر الأساسية
+            // =====================================================
 
             [
                 'key'     => 'status',
-                'label'   => 'الحالة',
+                'label'   => 'حالة المبنى',
                 'type'    => 'select',
                 'column'  => 'is_active',
                 'options' => [
                     ['value' => 'all', 'label' => 'الكل'],
-                    ['value' => '1', 'label' => 'نشط'],
-                    ['value' => '0', 'label' => 'غير نشط'],
+                    ['value' => '1',   'label' => 'نشط'],
+                    ['value' => '0',   'label' => 'غير نشط'],
                 ],
             ],
 
@@ -1911,27 +1953,34 @@ return [
                 'type'    => 'select',
                 'column'  => 'property_type',
                 'options' => [
-                    ['value' => 'all', 'label' => 'الكل'],
-                    ['value' => 'residential', 'label' => 'سكني'],
-                    ['value' => 'commercial', 'label' => 'تجاري'],
-                    ['value' => 'industrial', 'label' => 'صناعي'],
+                    ['value' => 'all',          'label' => 'الكل'],
+                    ['value' => 'residential',  'label' => 'سكني'],
+                    ['value' => 'commercial',   'label' => 'تجاري'],
+                    ['value' => 'industrial',   'label' => 'صناعي'],
                     ['value' => 'agricultural', 'label' => 'زراعي'],
-                    ['value' => 'mixed', 'label' => 'متعدد الاستخدامات'],
+                    ['value' => 'mixed',        'label' => 'متعدد الاستخدامات'],
                 ],
             ],
 
-            [
-                'key'    => 'city',
-                'label'  => 'المدينة',
-                'type'   => 'text',
-                'column' => 'city',
-            ],
 
             [
-                'key'    => 'district',
-                'label'  => 'الحي',
-                'type'   => 'text',
-                'column' => 'district',
+                'key'    => 'ownership_type',
+                'label'  => 'جهة الملكية',
+                'type'   => 'select',
+                'column' => 'owner_id',
+                'icon'   => 'fas fa-building',
+                'default' => 'all',
+
+                'options' => [
+                    [
+                        'value' => 'organization',
+                        'label' => 'المؤسسة',
+                    ],
+                    [
+                        'value' => 'owner',
+                        'label' => 'أحد الملاك',
+                    ],
+                ],
             ],
 
             [
@@ -1943,13 +1992,20 @@ return [
             ],
 
             [
-                'key'    => 'branch_id',
-                'label'  => 'الفرع',
-                'type'   => 'select',
-                'column' => 'branch_id',
-                'lookup' => 'branch_id',
+                'key'        => 'created_at',
+
+                'type'       => 'date_range',
+                'column'     => 'created_at',
+                'from_key'   => 'date_from',
+                'from_label' => 'من تاريخ',
+                'to_key'     => 'date_to',
+                'to_label'   => 'إلى تاريخ',
             ],
+
+
+
         ],
+
 
         'ui' => [
 
@@ -3760,848 +3816,1133 @@ return [
     // إعدادات إدارة عقود الإيجار
     // =====================================================
 
-   
-'contracts' => [
 
-    // =====================================================
-    // معلومات الكيان الأساسية
-    // =====================================================
-    'table'               => 'contracts',
-    'primary_key'         => 'contract_id',
-    'organization_column' => 'organization_id',
-    'name_field'          => 'contract_number',
-    'has_soft_deletes'    => true,
-    'deleted_at_column'   => 'deleted_at',
-
-    'tenant_scoped' => true,
-    'allow_shared'  => false,
-
-    // =====================================================
-    // إعدادات الحالة
-    // =====================================================
-    'status' => [
-        'column' => 'status',
-        'default' => 'draft',
-
-        'active_values' => [
-            'active',
-        ],
-
-        'inactive_values' => [
-            'draft',
-            'terminated',
-            'expired',
-            'renewed',
-            'cancelled',
-        ],
-
-        'labels' => [
-            'draft'      => 'مسودة',
-            'active'     => 'نشط',
-            'terminated' => 'منتهي',
-            'expired'    => 'منتهي الصلاحية',
-            'renewed'    => 'مُجدد',
-            'cancelled'  => 'ملغي',
-        ],
-    ],
-
-    // =====================================================
-    // إعدادات العرض الرئيسية
-    // =====================================================
-    'title'       => 'إدارة العقود',
-    'subtitle'    => 'إدارة عقود الإيجار ومتابعة مددها ودفعاتها',
-    'singular'    => 'عقد',
-    'plural'      => 'العقود',
-    'icon'        => 'fas fa-file-contract',
-    'primary'     => 'contract_number',
-    'description' => 'notes',
-
-    // =====================================================
-    // الإجراءات
-    // =====================================================
-
-'actions' => [
-    'create'              => true,
-    'view'                => true,
-    'edit'                => true,
-    'delete'              => true,
-    'restore'             => true,
-    'export'              => true,
-
-    'activate'            => true,
-    'renew'               => true,
-    'terminate'           => true,
-    'cancel'              => true,
-    'undo_cancel'         => true,
-    'print'               => true,
-
-    'block'               => false,
-],
-
-'cancellation' => [
-    'enabled'               => true,
-
-    'status_field'          => 'status',
-    'cancelled_value'       => 'cancelled',
-
-    'previous_status_field' => 'status_before_cancellation',
-    'date_field'            => 'cancelled_at',
-
-    // الحالات التي يسمح بإلغائها
-    'allowed_statuses'      => [
-        'draft',
-        'active',
-    ],
-],
-
-
-'renewal' => [
-    'enabled' => true,
-
-    // مفتاح الربط بين السجل الجديد والسابق
-    'source_key' => 'renewed_from',
-
-    // الحقول التي تنسخ إلى السجل الجديد
-    'copy_fields' => [
-        'tenant_id',
-        'unit_id',
-        'branch_id',
-        'rent_amount',
-        'payment_frequency',
-        'payment_day',
-        'grace_period_days',
-        'late_fee_per_day',
-        'late_fee_fixed',
-        'deposit_amount',
-        'deposit_paid',
-        'notes',
-        'terms_and_conditions',
-    ],
-
-    // الحقول التي يعاد تعيينها
-    'reset_fields' => [
-        'contract_number' => 'auto_generate',
-        'status'          => 'draft',
-        'actual_end_date' => null,
-        'terminated_at'   => null,
-        'terminated_by'   => null,
-    ],
-
-    // إعدادات تاريخ البداية
-    'date_rules' => [
-        'start_date' => [
-            'source' => 'end_date',
-            'operation' => 'add_days',
-            'value' => 1,
-        ],
-        'end_date' => [
-            'value' => null,
-        ],
-    ],
-
-    // زيادة رقم التجديد
-    'counter' => [
-        'field' => 'renewal_count',
-        'operation' => 'increment',
-        'source' => 'previous',
-    ],
-],
-
-
-    // =====================================================
-    // البحث
-    // =====================================================
-    'search' => [
-        'enabled' => true,
-
-        'fields' => [
-            'contract_number',
-            'status',
-            'notes',
-            'termination_reason',
-        ],
-    ],
-
-    // =====================================================
-    // الترقيم
-    // =====================================================
-    'pagination' => [
-        'enabled'  => true,
-        'per_page' => 15,
-        'options'  => [10, 15, 25, 50, 100],
-    ],
-
-    // =====================================================
-    // تلميحات الحقول
-    // =====================================================
-    'field_hints' => [
-        'contract_number'  => 'يُنشأ رقم العقد تلقائياً ولا يحتاج إلى إدخال يدوي.',
-        'tenant_id'        => 'اختر المستأجر الذي سيُبرم معه العقد.',
-        'unit_id'          => 'اختر الوحدة المؤجرة.',
-        'branch_id'        => 'اختر الفرع المسؤول عن العقد.',
-        'start_date'       => 'يُحدد تلقائياً بتاريخ إنشاء العقد.',
-        'end_date'         => 'يُحسب تلقائياً بعد سنة من تاريخ البداية.',
-        'actual_end_date'  => 'أدخل التاريخ الفعلي لانتهاء العقد عند حدوثه.',
-        'rent_amount'      => 'قيمة الإيجار المتفق عليها.',
-        'payment_day'      => 'اليوم المحدد لاستحقاق الإيجار من الشهر.',
-        'deposit_amount'   => 'قيمة مبلغ التأمين.',
-        'late_fee_per_day' => 'الغرامة اليومية عند التأخر في السداد.',
-        'late_fee_fixed'   => 'الغرامة الثابتة عند التأخر.',
-    ],
-
-    // =====================================================
-    // الإحصائيات
-    // =====================================================
-    'stats' => [
-
-        'total' => [
-            'label' => 'إجمالي العقود',
-            'type'  => 'total',
-            'icon'  => 'fas fa-file-lines',
-        ],
-
-        'active' => [
-            'label' => 'العقود النشطة',
-            'type'  => 'count_status',
-            'value' => 'active',
-            'icon'  => 'fas fa-circle-check',
-        ],
-
-        'draft' => [
-            'label' => 'المسودات',
-            'type'  => 'count_status',
-            'value' => 'draft',
-            'icon'  => 'fas fa-file-pen',
-        ],
-
-        'expired' => [
-            'label' => 'العقود المنتهية',
-            'type'  => 'count',
-            'field' => 'status',
-            'value' => 'expired',
-            'icon'  => 'fas fa-calendar-xmark',
-        ],
-
-        'terminated' => [
-            'label' => 'العقود المفسوخة',
-            'type'  => 'count',
-            'field' => 'status',
-            'value' => 'terminated',
-            'icon'  => 'fas fa-ban',
-        ],
-    ],
-
-    // =====================================================
-    // القوائم المرجعية
-    // =====================================================
-    'lookups' => [
-
-        // الملاك: من المؤسسة الحالية فقط
-        'owners' => [
-            'table' => 'owners',
-            'key' => 'owner_id',
-            'virtual' => true,
-            'display' => 'full_name',
-            'organization_column' => 'organization_id',
-            'soft_deletes' => true,
-
-            'filters' => [
-                'is_active' => 1,
-                'is_blacklisted' => 0,
-            ],
-        ],
-
-        // المباني: تتغير حسب المالك المختار
-        'buildings' => [
-            'table' => 'buildings',
-            'key' => 'building_id',
-            'display' => 'building_name',
-            'organization_column' => 'organization_id',
-            'soft_deletes' => true,
-
-            'depends_on' => [
-                'field' => 'owner_id',
-                'column' => 'owner_id',
-            ],
-
-            'filters' => [
-                'is_active' => 1,
-            ],
-        ],
-
-        // الوحدات: تتغير حسب المبنى المختار
-        // عزل المؤسسة يتم من خلال جدول buildings
-        'units' => [
-            'table' => 'units',
-            'key' => 'unit_id',
-            'display' => 'unit_number',
-            'soft_deletes' => true,
-
-            'depends_on' => [
-                'field' => 'building_id',
-                'column' => 'building_id',
-            ],
-
-            'organization_via' => [
-                'table' => 'buildings',
-                'local_column' => 'building_id',
-                'foreign_column' => 'building_id',
-                'organization_column' => 'organization_id',
-            ],
-        ],
-
-        // المستأجرون: من المؤسسة الحالية فقط
-        'tenants' => [
-            'table' => 'tenants',
-            'key' => 'tenant_id',
-            'display' => 'full_name',
-            'organization_column' => 'organization_id',
-            'soft_deletes' => true,
-
-            'filters' => [
-                'is_active' => 1,
-                'is_blacklisted' => 0,
-            ],
-        ],
-
-        // الفروع
-        'branches' => [
-            'table' => 'agency_branches',
-            'key' => 'branch_id',
-            'display' => 'branch_name',
-            'organization_column' => 'organization_id',
-        ],
-
-        // العقود السابقة
-        'contracts' => [
-            'table' => 'contracts',
-            'key' => 'contract_id',
-            'display' => 'contract_number',
-            'organization_column' => 'organization_id',
-            'soft_deletes' => true,
-        ],
-    ],
-
-
-
-    // =====================================================
-    // الحقول الرئيسية
-    // =====================================================
-    'main_fields' => [
-
-        // رقم العقد
-        [
-            'key' => 'contract_number',
-            'label' => 'رقم العقد',
-            'type' => 'text',
-            'required' => false,
-            'readonly' => true,
-            'disabled' => true,
-            'full' => false,
-            'placeholder' => 'يُنشأ تلقائياً',
-            'hint' => 'رقم فريد يُولّد عند حفظ العقد.',
-
-            // إعدادات التوليد التلقائي للقيمة
-            'auto_generate' => [
-                'enabled' => true,
-                'prefix' => 'CTR',
-                'organization_scoped' => true,
-                'organization_prefix' => 'ORG',
-                'date_format' => 'Ymd',
-                'random_length' => 6,
-                'separator' => '-',
-            ],
-        ],
-
-        // المالك
-        [
-            'key' => 'owner_id',
-            'label' => 'المالك',
-            'type' => 'select',
-            'required' => true,
-            'virtual' => true,
-            'options_source' => 'owners',
-            'full' => false,
-            'placeholder' => 'اختر المالك',
-        ],
-
-        // المبنى
-        [
-            'key' => 'building_id',
-            'label' => 'المبنى',
-            'type' => 'select',
-            'required' => true,
-            'virtual' => true,
-            'options_source' => 'buildings',
-            'full' => false,
-            'placeholder' => 'اختر المبنى',
-        ],
-
-        // الوحدة
-        [
-            'key' => 'unit_id',
-            'label' => 'الوحدة المؤجرة',
-            'type' => 'select',
-            'required' => true,
-            'options_source' => 'units',
-            'full' => false,
-            'placeholder' => 'اختر الوحدة',
-        ],
-
-        // المستأجر
-        [
-            'key' => 'tenant_id',
-            'label' => 'المستأجر',
-            'type' => 'select',
-            'required' => true,
-            'options_source' => 'tenants',
-            'full' => false,
-            'placeholder' => 'اختر المستأجر',
-        ],
-
-        // الفرع
-        [
-            'key' => 'branch_id',
-            'label' => 'الفرع',
-            'type' => 'select',
-            'required' => false,
-            'options_source' => 'branches',
-            'full' => false,
-            'placeholder' => 'اختر الفرع',
-        ],
-
-        // تاريخ البداية
-        [
-            'key' => 'start_date',
-            'label' => 'تاريخ بداية العقد',
-            'type' => 'date',
-            'required' => false,
-            'readonly' => true,
-            'disabled' => true,
-            'full' => false,
-            'hint' => 'يُحدد تلقائياً عند إنشاء العقد.',
-        ],
-
-        // تاريخ النهاية
-        [
-            'key' => 'end_date',
-            'label' => 'تاريخ نهاية العقد',
-            'type' => 'date',
-            'required' => false,
-            'readonly' => true,
-            'disabled' => true,
-            'full' => false,
-            'hint' => 'يُحسب تلقائياً بإضافة سنة إلى تاريخ البداية.',
-        ],
-
-        // تاريخ الانتهاء الفعلي
-        [
-            'key' => 'actual_end_date',
-            'label' => 'تاريخ الانتهاء الفعلي',
-            'type' => 'date',
-            'required' => false,
-            'full' => false,
-            'hint' => 'يُدخل يدوياً عند انتهاء العقد فعلياً.',
-        ],
-
-        // قيمة الإيجار
-        [
-            'key' => 'rent_amount',
-            'label' => 'قيمة الإيجار',
-            'type' => 'number',
-            'required' => true,
-            'min' => 0,
-            'step' => '0.01',
-            'full' => false,
-            'placeholder' => 'أدخل قيمة الإيجار',
-        ],
-
-        // يوم الدفع
-        [
-            'key' => 'payment_day',
-            'label' => 'يوم استحقاق الدفع',
-            'type' => 'number',
-            'required' => false,
-            'default' => 1,
-            'min' => 1,
-            'max' => 31,
-            'full' => false,
-        ],
-
-        // دورية الدفع
-        [
-            'key' => 'payment_frequency',
-            'label' => 'دورية الدفع',
-            'type' => 'select',
-            'required' => true,
-            'default' => 'monthly',
-
-            'options' => [
-                ['value' => 'monthly', 'label' => 'شهري'],
-                ['value' => 'quarterly', 'label' => 'ربع سنوي'],
-                ['value' => 'half_yearly', 'label' => 'نصف سنوي'],
-                ['value' => 'yearly', 'label' => 'سنوي'],
-            ],
-
-            'full' => false,
-        ],
-
-        // فترة السماح
-        [
-            'key' => 'grace_period_days',
-            'label' => 'فترة السماح بالأيام',
-            'type' => 'number',
-            'required' => false,
-            'default' => 5,
-            'min' => 0,
-            'full' => false,
-        ],
-
-        // الغرامة اليومية
-        [
-            'key' => 'late_fee_per_day',
-            'label' => 'الغرامة اليومية',
-            'type' => 'number',
-            'required' => false,
-            'default' => 0,
-            'min' => 0,
-            'step' => '0.01',
-            'full' => false,
-        ],
-
-        // الغرامة الثابتة
-        [
-            'key' => 'late_fee_fixed',
-            'label' => 'الغرامة الثابتة',
-            'type' => 'number',
-            'required' => false,
-            'default' => 0,
-            'min' => 0,
-            'step' => '0.01',
-            'full' => false,
-        ],
-
-        // مبلغ التأمين
-        [
-            'key' => 'deposit_amount',
-            'label' => 'مبلغ التأمين',
-            'type' => 'number',
-            'required' => false,
-            'default' => 0,
-            'min' => 0,
-            'step' => '0.01',
-            'full' => false,
-        ],
-
-        // هل تم دفع التأمين
-        [
-            'key' => 'deposit_paid',
-            'label' => 'تم دفع التأمين',
-            'type' => 'checkbox',
-            'required' => false,
-            'default' => false,
-            'full' => false,
-        ],
-
-        // صورة العقد
-        [
-            'key' => 'contract_image',
-            'label' => 'صورة العقد',
-            'type' => 'file',
-            'required' => false,
-            'full' => true,
-
-            'upload' => [
-                'directory' => 'organization/contracts/images',
-                'disk' => 'public',
-                'mimes' => ['jpg', 'jpeg', 'png', 'webp'],
-                'max' => 5120,
-            ],
-        ],
-
-        // ملف PDF
-        [
-            'key' => 'contract_pdf',
-            'label' => 'ملف العقد PDF',
-            'type' => 'file',
-            'required' => false,
-            'full' => true,
-
-            'upload' => [
-                'directory' => 'organization/contracts/documents',
-                'disk' => 'public',
-                'mimes' => ['pdf'],
-                'max' => 10240,
-            ],
-        ],
-
-        // حالة العقد
-        [
-            'key' => 'status',
-            'label' => 'حالة العقد',
-            'type' => 'select',
-            'required' => true,
+    'contracts' => [
+
+        // =====================================================
+        // معلومات الكيان الأساسية
+        // =====================================================
+        'table'               => 'contracts',
+        'primary_key'         => 'contract_id',
+        'organization_column' => 'organization_id',
+        'name_field'          => 'contract_number',
+        'has_soft_deletes'    => true,
+        'deleted_at_column'   => 'deleted_at',
+
+        'tenant_scoped' => true,
+        'allow_shared'  => false,
+
+        // =====================================================
+        // إعدادات الحالة
+        // =====================================================
+        'status' => [
+            'column' => 'status',
             'default' => 'draft',
 
-            'options' => [
-                ['value' => 'draft', 'label' => 'مسودة'],
-                ['value' => 'active', 'label' => 'نشط'],
-                ['value' => 'terminated', 'label' => 'منتهي'],
-                ['value' => 'expired', 'label' => 'منتهي الصلاحية'],
-                ['value' => 'renewed', 'label' => 'مُجدد'],
-                ['value' => 'cancelled', 'label' => 'ملغي'],
+            'active_values' => [
+                'active',
             ],
 
-            'full' => false,
-        ],
+            'inactive_values' => [
+                'draft',
+                'terminated',
+                'expired',
+                'renewed',
+                'cancelled',
+            ],
 
-        // سبب الإنهاء
-        [
-            'key' => 'termination_reason',
-            'label' => 'سبب إنهاء العقد',
-            'type' => 'textarea',
-            'required' => false,
-            'full' => true,
-        ],
-
-        // العقد السابق عند التجديد
-        [
-            'key' => 'renewed_from',
-            'label' => 'العقد السابق',
-            'type' => 'select',
-            'required' => false,
-            'options_source' => 'contracts',
-            'full' => false,
-            'placeholder' => 'اختر العقد السابق',
-        ],
-
-        // عدد مرات التجديد
-        [
-            'key' => 'renewal_count',
-            'label' => 'عدد مرات التجديد',
-            'type' => 'number',
-            'required' => false,
-            'default' => 0,
-            'min' => 0,
-            'full' => false,
-        ],
-
-        // ملاحظات
-        [
-            'key' => 'notes',
-            'label' => 'ملاحظات',
-            'type' => 'textarea',
-            'required' => false,
-            'full' => true,
-        ],
-
-        // الشروط والأحكام
-        [
-            'key' => 'terms_and_conditions',
-            'label' => 'الشروط والأحكام',
-            'type' => 'textarea',
-            'required' => false,
-            'full' => true,
-        ],
-    ],
-
-    // =====================================================
-    // الحقول الفرعية
-    // =====================================================
-    'sub_fields' => [],
-
-    // =====================================================
-    // الفلاتر
-    // =====================================================
-    'filters' => [
-
-        // فلتر حالة العقد
-        [
-            'key' => 'status',
-            'label' => 'حالة العقد',
-            'type' => 'select',
-
-            'options' => [
-                ['value' => 'draft', 'label' => 'مسودة'],
-                ['value' => 'active', 'label' => 'نشط'],
-                ['value' => 'terminated', 'label' => 'منتهي'],
-                ['value' => 'expired', 'label' => 'منتهي الصلاحية'],
-                ['value' => 'renewed', 'label' => 'مُجدد'],
-                ['value' => 'cancelled', 'label' => 'ملغي'],
+            'labels' => [
+                'draft'      => 'مسودة',
+                'active'     => 'نشط',
+                'terminated' => 'منتهي',
+                'expired'    => 'منتهي الصلاحية',
+                'renewed'    => 'مُجدد',
+                'cancelled'  => 'ملغي',
             ],
         ],
 
-        // فلتر دورية الدفع
-        [
-            'key' => 'payment_frequency',
-            'label' => 'دورية الدفع',
-            'type' => 'select',
 
-            'options' => [
-                ['value' => 'monthly', 'label' => 'شهري'],
-                ['value' => 'quarterly', 'label' => 'ربع سنوي'],
-                ['value' => 'half_yearly', 'label' => 'نصف سنوي'],
-                ['value' => 'yearly', 'label' => 'سنوي'],
+        'list_scopes' => [
+
+            // جميع العقود
+            'all' => [],
+
+            // العقود النشطة
+            'active' => [
+                'where' => [
+                    [
+                        'column' => 'status',
+                        'operator' => '=',
+                        'value' => 'active',
+                    ],
+                ],
+            ],
+
+            // العقود النشطة القريبة من الانتهاء
+            'expiring' => [
+                'where' => [
+                    [
+                        'column' => 'status',
+                        'operator' => '=',
+                        'value' => 'active',
+                    ],
+                ],
+
+                'date_range' => [
+                    'column' => 'end_date',
+                    'from' => 'today',
+                    'to' => '+30 days',
+                ],
             ],
         ],
 
-        // فلتر تاريخ البداية
-        [
-            'key' => 'start_date',
-            'label' => 'من تاريخ بداية العقد',
-            'type' => 'date',
+
+        // =====================================================
+        // إعدادات العرض الرئيسية
+        // =====================================================
+        'title'       => 'إدارة العقود',
+        'subtitle'    => 'إدارة عقود الإيجار ومتابعة مددها ودفعاتها',
+        'singular'    => 'عقد',
+        'plural'      => 'العقود',
+        'icon'        => 'fas fa-file-contract',
+        'primary'     => 'contract_number',
+        'description' => 'notes',
+
+        // =====================================================
+        // الإجراءات
+        // =====================================================
+
+        'actions' => [
+            'create'              => true,
+            'view'                => true,
+            'edit'                => true,
+            'delete'              => true,
+            'restore'             => true,
+            'export'              => true,
+
+            'activate'            => true,
+            'renew'               => true,
+            'terminate'           => true,
+            'cancel'              => true,
+            'undo_cancel'         => true,
+            'print'               => true,
+
+            'block'               => false,
         ],
 
-        // فلتر تاريخ النهاية
-        [
-            'key' => 'end_date',
-            'label' => 'إلى تاريخ نهاية العقد',
-            'type' => 'date',
+        'cancellation' => [
+            'enabled'               => true,
+
+            'status_field'          => 'status',
+            'cancelled_value'       => 'cancelled',
+
+            'previous_status_field' => 'status_before_cancellation',
+            'date_field'            => 'cancelled_at',
+
+            // الحالات التي يسمح بإلغائها
+            'allowed_statuses'      => [
+                'draft',
+                'active',
+            ],
         ],
-    ],
 
-    // =====================================================
-    // واجهة القائمة والتفاصيل
-    // =====================================================
-    'ui' => [
 
-        // =================================================
-        // واجهة القائمة
-        // =================================================
-        'list' => [
-            'avatar_field'   => 'contract_image',
-            'title_field'    => 'contract_number',
-            'subtitle_field' => 'status',
-            'status_field'   => 'status',
+        'renewal' => [
+            'enabled' => true,
+
+            // مفتاح الربط بين السجل الجديد والسابق
+            'source_key' => 'renewed_from',
+
+            // الحقول التي تنسخ إلى السجل الجديد
+            'copy_fields' => [
+                'tenant_id',
+                'unit_id',
+                'branch_id',
+                'rent_amount',
+                'payment_frequency',
+                'payment_day',
+                'grace_period_days',
+                'late_fee_per_day',
+                'late_fee_fixed',
+                'deposit_amount',
+                'deposit_paid',
+                'notes',
+                'terms_and_conditions',
+            ],
+
+            // الحقول التي يعاد تعيينها
+            'reset_fields' => [
+                'contract_number' => 'auto_generate',
+                'status'          => 'draft',
+                'actual_end_date' => null,
+                'terminated_at'   => null,
+                'terminated_by'   => null,
+            ],
+
+            // إعدادات تاريخ البداية
+            'date_rules' => [
+                'start_date' => [
+                    'source' => 'end_date',
+                    'operation' => 'add_days',
+                    'value' => 1,
+                ],
+                'end_date' => [
+                    'value' => null,
+                ],
+            ],
+
+            // زيادة رقم التجديد
+            'counter' => [
+                'field' => 'renewal_count',
+                'operation' => 'increment',
+                'source' => 'previous',
+            ],
+        ],
+
+
+        // =====================================================
+        // البحث
+        // =====================================================
+        'search' => [
+            'enabled' => true,
 
             'fields' => [
-                'unit_id',
-                'tenant_id',
-                'rent_amount',
-                'start_date',
-                'end_date',
-                'payment_frequency',
+                'contract_number',
+                'status',
+                'notes',
+                'termination_reason',
             ],
         ],
 
-        // =================================================
-        // واجهة التفاصيل
-        // =================================================
-        'details' => [
+        // =====================================================
+        // الترقيم
+        // =====================================================
+        'pagination' => [
+            'enabled'  => true,
+            'per_page' => 15,
+            'options'  => [10, 15, 25, 50, 100],
+        ],
 
-            'avatar_field' => 'contract_image',
-            'title_field'  => 'contract_number',
-            'status_field' => 'status',
+        // =====================================================
+        // تلميحات الحقول
+        // =====================================================
+        'field_hints' => [
+            'contract_number'  => 'يُنشأ رقم العقد تلقائياً ولا يحتاج إلى إدخال يدوي.',
+            'tenant_id'        => 'اختر المستأجر الذي سيُبرم معه العقد.',
+            'unit_id'          => 'اختر الوحدة المؤجرة.',
+            'branch_id'        => 'اختر الفرع المسؤول عن العقد.',
+            'start_date'       => 'يُحدد تلقائياً بتاريخ إنشاء العقد.',
+            'end_date'         => 'يُحسب تلقائياً بعد سنة من تاريخ البداية.',
+            'actual_end_date'  => 'أدخل التاريخ الفعلي لانتهاء العقد عند حدوثه.',
+            'rent_amount'      => 'قيمة الإيجار المتفق عليها.',
+            'payment_day'      => 'اليوم المحدد لاستحقاق الإيجار من الشهر.',
+            'deposit_amount'   => 'قيمة مبلغ التأمين.',
+            'late_fee_per_day' => 'الغرامة اليومية عند التأخر في السداد.',
+            'late_fee_fixed'   => 'الغرامة الثابتة عند التأخر.',
+        ],
 
-            // معلومات رأس بطاقة التفاصيل
-            'header_fields' => [
+        // =====================================================
+        // الإحصائيات
+        // =====================================================
+        'stats' => [
 
-                [
-                    'field' => 'tenant_id',
-                    'label' => 'المستأجر',
-                    'icon'  => 'fas fa-user',
-                ],
+            'total' => [
+                'label' => 'إجمالي العقود',
+                'type'  => 'total',
+                'icon'  => 'fas fa-file-lines',
+            ],
 
-                [
-                    'field' => 'rent_amount',
-                    'label' => 'قيمة الإيجار',
-                    'icon'  => 'fas fa-money-bill-wave',
-                ],
+            'active' => [
+                'label' => 'العقود النشطة',
+                'type'  => 'count_status',
+                'value' => 'active',
+                'icon'  => 'fas fa-circle-check',
+            ],
 
-                [
-                    'field' => 'start_date',
-                    'label' => 'بداية العقد',
-                    'icon'  => 'fas fa-calendar-check',
+            'draft' => [
+                'label' => 'المسودات',
+                'type'  => 'count_status',
+                'value' => 'draft',
+                'icon'  => 'fas fa-file-pen',
+            ],
+
+            'expired' => [
+                'label' => 'العقود المنتهية',
+                'type'  => 'count',
+                'field' => 'status',
+                'value' => 'expired',
+                'icon'  => 'fas fa-calendar-xmark',
+            ],
+
+            'terminated' => [
+                'label' => 'العقود المفسوخة',
+                'type'  => 'count',
+                'field' => 'status',
+                'value' => 'terminated',
+                'icon'  => 'fas fa-ban',
+            ],
+        ],
+
+        // =====================================================
+        // القوائم المرجعية
+        // =====================================================
+        'lookups' => [
+
+            // الملاك: من المؤسسة الحالية فقط
+            'owners' => [
+                'table' => 'owners',
+                'key' => 'owner_id',
+                'virtual' => true,
+                'display' => 'full_name',
+                'organization_column' => 'organization_id',
+                'soft_deletes' => true,
+
+                'filters' => [
+                    'is_active' => 1,
+                    'is_blacklisted' => 0,
                 ],
             ],
 
-            
+            // المباني: تتغير حسب المالك المختار
+            'buildings' => [
+                'table' => 'buildings',
+                'key' => 'building_id',
+                'display' => 'building_name',
+                'organization_column' => 'organization_id',
+                'soft_deletes' => true,
 
-            // معلومات تفاصيل العقد
-            'info_fields' => [
-
-                [
+                'depends_on' => [
                     'field' => 'owner_id',
-                    'label' => 'المالك',
-                    'icon'  => 'fas fa-user-tie',
-                    'color' => 'gold',
+                    'column' => 'owner_id',
                 ],
 
-                [
-                    'field' => 'building_id',
-                    'label' => 'المبنى',
-                    'icon'  => 'fas fa-building',
-                    'color' => 'sky',
-                ],
-
-                [
-                    'field' => 'unit_id',
-                    'label' => 'الوحدة',
-                    'icon'  => 'fas fa-door-open',
-                    'color' => 'purple',
-                ],
-
-                [
-                    'field' => 'tenant_id',
-                    'label' => 'المستأجر',
-                    'icon'  => 'fas fa-user',
-                    'color' => 'blue',
-                ],
-
-                [
-                    'field' => 'branch_id',
-                    'label' => 'الفرع',
-                    'icon'  => 'fas fa-code-branch',
-                    'color' => 'orange',
-                ],
-
-                [
-                    'field' => 'payment_frequency',
-                    'label' => 'دورية الدفع',
-                    'icon'  => 'fas fa-calendar-alt',
-                    'color' => 'green',
-                ],
-
-                [
-                    'field' => 'payment_day',
-                    'label' => 'يوم الدفع',
-                    'icon'  => 'fas fa-calendar-day',
-                    'color' => 'sky',
-                ],
-
-                [
-                    'field' => 'deposit_amount',
-                    'label' => 'مبلغ التأمين',
-                    'icon'  => 'fas fa-wallet',
-                    'color' => 'gold',
-                ],
-
-                [
-                    'field' => 'grace_period_days',
-                    'label' => 'فترة السماح',
-                    'icon'  => 'fas fa-clock',
-                    'color' => 'purple',
-                ],
-
-                [
-                    'field' => 'late_fee_per_day',
-                    'label' => 'غرامة التأخير اليومية',
-                    'icon'  => 'fas fa-triangle-exclamation',
-                    'color' => 'red',
-                ],
-
-                [
-                    'field' => 'actual_end_date',
-                    'label' => 'تاريخ الانتهاء الفعلي',
-                    'icon'  => 'fas fa-calendar-xmark',
-                    'color' => 'orange',
+                'filters' => [
+                    'is_active' => 1,
                 ],
             ],
 
-            'notes_field' => 'notes',
+            // الوحدات: تتغير حسب المبنى المختار
+            // عزل المؤسسة يتم من خلال جدول buildings
+            'units' => [
+                'table' => 'units',
+                'key' => 'unit_id',
+                'display' => 'unit_number',
+                'soft_deletes' => true,
+
+                'depends_on' => [
+                    'field' => 'building_id',
+                    'column' => 'building_id',
+                ],
+
+                'organization_via' => [
+                    'table' => 'buildings',
+                    'local_column' => 'building_id',
+                    'foreign_column' => 'building_id',
+                    'organization_column' => 'organization_id',
+                ],
+            ],
+
+            // المستأجرون: من المؤسسة الحالية فقط
+            'tenants' => [
+                'table' => 'tenants',
+                'key' => 'tenant_id',
+                'display' => 'full_name',
+                'organization_column' => 'organization_id',
+                'soft_deletes' => true,
+
+                'filters' => [
+                    'is_active' => 1,
+                    'is_blacklisted' => 0,
+                ],
+            ],
+
+            // الفروع
+            'branches' => [
+                'table' => 'agency_branches',
+                'key' => 'branch_id',
+                'display' => 'branch_name',
+                'organization_column' => 'organization_id',
+            ],
+
+            // العقود السابقة
+            'contracts' => [
+                'table' => 'contracts',
+                'key' => 'contract_id',
+                'display' => 'contract_number',
+                'organization_column' => 'organization_id',
+                'soft_deletes' => true,
+            ],
+        ],
+
+
+
+        // =====================================================
+        // الحقول الرئيسية
+        // =====================================================
+        'main_fields' => [
+
+            // -------------------------------------------------
+            // رقم العقد
+            // -------------------------------------------------
+
+            [
+                'key'    => 'contract_number',
+                'column' => 'contract_number',
+                'label'  => 'رقم العقد',
+                'type'   => 'text',
+
+                'auto' => true,
+
+                'auto_generate' => [
+                    'enabled' => true,
+                    'prefix' => 'CTR',
+                    'organization_scoped' => true,
+                    'organization_prefix' => 'ORG',
+                    'date_format' => 'Ymd',
+                    'random_length' => 6,
+                    'separator' => '-',
+                ],
+
+                'show_in_form'    => false,
+                'show_in_details' => true,
+                'show_in_list'    => true,
+
+                'readonly' => true,
+                'required' => false,
+                'full' => false,
+
+                'placeholder' => 'يُنشأ تلقائياً',
+                'hint' => 'رقم فريد يُولّد عند حفظ العقد.',
+            ],
+
+            // -------------------------------------------------
+            // المالك
+            // -------------------------------------------------
+
+            [
+                'key'    => 'owner_id',
+                'column' => 'owner_id',
+                'label'  => 'المالك',
+                'type'   => 'select',
+
+                'virtual' => true,
+                'options_source' => 'owners',
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => true,
+                'full' => false,
+                'placeholder' => 'اختر المالك',
+            ],
+
+            // -------------------------------------------------
+            // المبنى
+            // -------------------------------------------------
+
+            [
+                'key'    => 'building_id',
+                'column' => 'building_id',
+                'label'  => 'المبنى',
+                'type'   => 'select',
+
+                'virtual' => true,
+                'options_source' => 'buildings',
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => true,
+                'full' => false,
+                'placeholder' => 'اختر المبنى',
+            ],
+
+            // -------------------------------------------------
+            // الوحدة المؤجرة
+            // -------------------------------------------------
+
+            [
+                'key'    => 'unit_id',
+                'column' => 'unit_id',
+                'label'  => 'الوحدة المؤجرة',
+                'type'   => 'select',
+
+                'options_source' => 'units',
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => true,
+
+                'required' => true,
+                'full' => false,
+                'placeholder' => 'اختر الوحدة',
+            ],
+
+            // -------------------------------------------------
+            // المستأجر
+            // -------------------------------------------------
+
+            [
+                'key'    => 'tenant_id',
+                'column' => 'tenant_id',
+                'label'  => 'المستأجر',
+                'type'   => 'select',
+
+                'options_source' => 'tenants',
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => true,
+
+                'required' => true,
+                'full' => false,
+                'placeholder' => 'اختر المستأجر',
+            ],
+
+            // -------------------------------------------------
+            // الفرع
+            // -------------------------------------------------
+
+            [
+                'key'    => 'branch_id',
+                'column' => 'branch_id',
+                'label'  => 'الفرع',
+                'type'   => 'select',
+
+                'options_source' => 'branches',
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => false,
+                'full' => false,
+                'placeholder' => 'اختر الفرع',
+            ],
+
+            // -------------------------------------------------
+            // تاريخ بداية العقد
+            // -------------------------------------------------
+
+            [
+                'key'    => 'start_date',
+                'column' => 'start_date',
+                'label'  => 'تاريخ بداية العقد',
+                'type'   => 'date',
+
+                'auto' => true,
+
+                'show_in_form'    => false,
+                'show_in_details' => true,
+                'show_in_list'    => true,
+
+                'readonly' => true,
+                'required' => false,
+                'full' => false,
+
+                'hint' => 'يُحدد تلقائياً عند إنشاء العقد.',
+            ],
+
+            // -------------------------------------------------
+            // تاريخ نهاية العقد
+            // -------------------------------------------------
+
+            [
+                'key'    => 'end_date',
+                'column' => 'end_date',
+                'label'  => 'تاريخ نهاية العقد',
+                'type'   => 'date',
+
+                'auto' => true,
+
+                'show_in_form'    => false,
+                'show_in_details' => true,
+                'show_in_list'    => true,
+
+                'readonly' => true,
+                'required' => false,
+                'full' => false,
+
+                'hint' => 'يُحسب تلقائياً بإضافة سنة إلى تاريخ البداية.',
+            ],
+
+            // -------------------------------------------------
+            // تاريخ الانتهاء الفعلي
+            // -------------------------------------------------
+
+            [
+                'key'    => 'actual_end_date',
+                'column' => 'actual_end_date',
+                'label'  => 'تاريخ الانتهاء الفعلي',
+                'type'   => 'date',
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => false,
+                'full' => false,
+
+                'hint' => 'يُدخل يدوياً عند انتهاء العقد فعلياً.',
+            ],
+
+            // -------------------------------------------------
+            // قيمة الإيجار
+            // -------------------------------------------------
+
+            [
+                'key'    => 'rent_amount',
+                'column' => 'rent_amount',
+                'label'  => 'قيمة الإيجار',
+                'type'   => 'number',
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => true,
+
+                'required' => true,
+                'min' => 0,
+                'step' => '0.01',
+                'full' => false,
+
+                'placeholder' => 'أدخل قيمة الإيجار',
+            ],
+
+            // -------------------------------------------------
+            // يوم استحقاق الدفع
+            // -------------------------------------------------
+
+            [
+                'key'    => 'payment_day',
+                'column' => 'payment_day',
+                'label'  => 'يوم استحقاق الدفع',
+                'type'   => 'number',
+
+                'default' => 1,
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => false,
+                'min' => 1,
+                'max' => 31,
+                'full' => false,
+            ],
+
+            // -------------------------------------------------
+            // دورية الدفع
+            // -------------------------------------------------
+
+            [
+                'key'    => 'payment_frequency',
+                'column' => 'payment_frequency',
+                'label'  => 'دورية الدفع',
+                'type'   => 'select',
+
+                'default' => 'monthly',
+
+                'options' => [
+                    ['value' => 'monthly', 'label' => 'شهري'],
+                    ['value' => 'quarterly', 'label' => 'ربع سنوي'],
+                    ['value' => 'half_yearly', 'label' => 'نصف سنوي'],
+                    ['value' => 'yearly', 'label' => 'سنوي'],
+                ],
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => true,
+
+                'required' => true,
+                'full' => false,
+            ],
+
+            // -------------------------------------------------
+            // فترة السماح
+            // -------------------------------------------------
+
+            [
+                'key'    => 'grace_period_days',
+                'column' => 'grace_period_days',
+                'label'  => 'فترة السماح بالأيام',
+                'type'   => 'number',
+
+                'default' => 5,
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => false,
+                'min' => 0,
+                'full' => false,
+            ],
+
+            // -------------------------------------------------
+            // الغرامة اليومية
+            // -------------------------------------------------
+
+            [
+                'key'    => 'late_fee_per_day',
+                'column' => 'late_fee_per_day',
+                'label'  => 'الغرامة اليومية',
+                'type'   => 'number',
+
+                'default' => 0,
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => false,
+                'min' => 0,
+                'step' => '0.01',
+                'full' => false,
+            ],
+
+            // -------------------------------------------------
+            // الغرامة الثابتة
+            // -------------------------------------------------
+
+            [
+                'key'    => 'late_fee_fixed',
+                'column' => 'late_fee_fixed',
+                'label'  => 'الغرامة الثابتة',
+                'type'   => 'number',
+
+                'default' => 0,
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => false,
+                'min' => 0,
+                'step' => '0.01',
+                'full' => false,
+            ],
+
+            // -------------------------------------------------
+            // مبلغ التأمين
+            // -------------------------------------------------
+
+            [
+                'key'    => 'deposit_amount',
+                'column' => 'deposit_amount',
+                'label'  => 'مبلغ التأمين',
+                'type'   => 'number',
+
+                'default' => 0,
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => false,
+                'min' => 0,
+                'step' => '0.01',
+                'full' => false,
+            ],
+
+            // -------------------------------------------------
+            // حالة دفع التأمين
+            // -------------------------------------------------
+
+            [
+                'key'    => 'deposit_paid',
+                'column' => 'deposit_paid',
+                'label'  => 'تم دفع التأمين',
+                'type'   => 'checkbox',
+
+                'default' => false,
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => false,
+                'full' => false,
+            ],
+
+            // -------------------------------------------------
+            // صورة العقد
+            // -------------------------------------------------
+
+            [
+                'key'    => 'contract_image',
+                'column' => 'contract_image',
+                'label'  => 'صورة العقد',
+                'type'   => 'file',
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => false,
+                'full' => true,
+
+                'upload' => [
+                    'directory' => 'organization/contracts/images',
+                    'disk' => 'public',
+                    'mimes' => ['jpg', 'jpeg', 'png', 'webp'],
+                    'max' => 5120,
+                ],
+            ],
+
+            // -------------------------------------------------
+            // ملف العقد PDF
+            // -------------------------------------------------
+
+            [
+                'key'    => 'contract_pdf',
+                'column' => 'contract_pdf',
+                'label'  => 'ملف العقد PDF',
+                'type'   => 'file',
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => false,
+                'full' => true,
+
+                'upload' => [
+                    'directory' => 'organization/contracts/documents',
+                    'disk' => 'public',
+                    'mimes' => ['pdf'],
+                    'max' => 10240,
+                ],
+            ],
+
+            // -------------------------------------------------
+            // حالة العقد
+            // -------------------------------------------------
+
+            [
+                'key'    => 'status',
+                'column' => 'status',
+                'label'  => 'حالة العقد',
+                'type'   => 'select',
+
+                'default' => 'draft',
+
+                'options' => [
+                    ['value' => 'draft', 'label' => 'مسودة'],
+                    ['value' => 'active', 'label' => 'نشط'],
+                    ['value' => 'terminated', 'label' => 'منتهي'],
+                    ['value' => 'expired', 'label' => 'منتهي الصلاحية'],
+                    ['value' => 'renewed', 'label' => 'مُجدد'],
+                    ['value' => 'cancelled', 'label' => 'ملغي'],
+                ],
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => true,
+
+                'required' => true,
+                'full' => false,
+            ],
+
+            // -------------------------------------------------
+            // سبب إنهاء العقد
+            // -------------------------------------------------
+
+            [
+                'key'    => 'termination_reason',
+                'column' => 'termination_reason',
+                'label'  => 'سبب إنهاء العقد',
+                'type'   => 'textarea',
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => false,
+                'full' => true,
+            ],
+
+            // -------------------------------------------------
+            // العقد السابق
+            // -------------------------------------------------
+
+            [
+                'key'    => 'renewed_from',
+                'column' => 'renewed_from',
+                'label'  => 'العقد السابق',
+                'type'   => 'select',
+
+                'options_source' => 'contracts',
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => false,
+                'full' => false,
+
+                'placeholder' => 'اختر العقد السابق',
+            ],
+
+            // -------------------------------------------------
+            // عدد مرات التجديد
+            // -------------------------------------------------
+
+            [
+                'key'    => 'renewal_count',
+                'column' => 'renewal_count',
+                'label'  => 'عدد مرات التجديد',
+                'type'   => 'number',
+
+                'auto' => true,
+                'default' => 0,
+
+                'show_in_form'    => false,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'readonly' => true,
+                'required' => false,
+                'min' => 0,
+                'full' => false,
+            ],
+
+            // -------------------------------------------------
+            // الملاحظات
+            // -------------------------------------------------
+
+            [
+                'key'    => 'notes',
+                'column' => 'notes',
+                'label'  => 'ملاحظات',
+                'type'   => 'textarea',
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => false,
+                'full' => true,
+            ],
+
+            // -------------------------------------------------
+            // الشروط والأحكام
+            // -------------------------------------------------
+
+            [
+                'key'    => 'terms_and_conditions',
+                'column' => 'terms_and_conditions',
+                'label'  => 'الشروط والأحكام',
+                'type'   => 'textarea',
+
+                'show_in_form'    => true,
+                'show_in_details' => true,
+                'show_in_list'    => false,
+
+                'required' => false,
+                'full' => true,
+            ],
+        ],
+
+
+        // =====================================================
+        // الحقول الفرعية
+        // =====================================================
+        'sub_fields' => [],
+
+        // =====================================================
+        // الفلاتر
+        // =====================================================
+        'filters' => [
+
+            // فلتر حالة العقد
+            [
+                'key' => 'status',
+                'label' => 'حالة العقد',
+                'type' => 'select',
+
+                'options' => [
+                    ['value' => 'draft', 'label' => 'مسودة'],
+                    ['value' => 'active', 'label' => 'نشط'],
+                    ['value' => 'terminated', 'label' => 'منتهي'],
+                    ['value' => 'expired', 'label' => 'منتهي الصلاحية'],
+                    ['value' => 'renewed', 'label' => 'مُجدد'],
+                    ['value' => 'cancelled', 'label' => 'ملغي'],
+                ],
+            ],
+
+            // فلتر دورية الدفع
+            [
+                'key' => 'payment_frequency',
+                'label' => 'دورية الدفع',
+                'type' => 'select',
+
+                'options' => [
+                    ['value' => 'monthly', 'label' => 'شهري'],
+                    ['value' => 'quarterly', 'label' => 'ربع سنوي'],
+                    ['value' => 'half_yearly', 'label' => 'نصف سنوي'],
+                    ['value' => 'yearly', 'label' => 'سنوي'],
+                ],
+            ],
+
+            // فلتر تاريخ البداية
+            [
+                'key' => 'start_date',
+                'label' => 'من تاريخ بداية العقد',
+                'type' => 'date',
+            ],
+
+            // فلتر تاريخ النهاية
+            [
+                'key' => 'end_date',
+                'label' => 'إلى تاريخ نهاية العقد',
+                'type' => 'date',
+            ],
+        ],
+
+        // =====================================================
+        // واجهة القائمة والتفاصيل
+        // =====================================================
+        'ui' => [
+
+            // =================================================
+            // واجهة القائمة
+            // =================================================
+            'list' => [
+                'avatar_field'   => 'contract_image',
+                'title_field'    => 'contract_number',
+                'subtitle_field' => 'status',
+                'status_field'   => 'status',
+
+                'fields' => [
+                    'unit_id',
+                    'tenant_id',
+                    'rent_amount',
+                    'start_date',
+                    'end_date',
+                    'payment_frequency',
+                ],
+            ],
+
+            // =================================================
+            // واجهة التفاصيل
+            // =================================================
+            'details' => [
+
+                'avatar_field' => 'contract_image',
+                'title_field'  => 'contract_number',
+                'status_field' => 'status',
+
+                // معلومات رأس بطاقة التفاصيل
+                'header_fields' => [
+
+                    [
+                        'field' => 'tenant_id',
+                        'label' => 'المستأجر',
+                        'icon'  => 'fas fa-user',
+                    ],
+
+                    [
+                        'field' => 'rent_amount',
+                        'label' => 'قيمة الإيجار',
+                        'icon'  => 'fas fa-money-bill-wave',
+                    ],
+
+                    [
+                        'field' => 'start_date',
+                        'label' => 'بداية العقد',
+                        'icon'  => 'fas fa-calendar-check',
+                    ],
+                ],
+
+
+
+                // معلومات تفاصيل العقد
+                'info_fields' => [
+
+                    [
+                        'field' => 'owner_id',
+                        'label' => 'المالك',
+                        'icon'  => 'fas fa-user-tie',
+                        'color' => 'gold',
+                    ],
+
+                    [
+                        'field' => 'building_id',
+                        'label' => 'المبنى',
+                        'icon'  => 'fas fa-building',
+                        'color' => 'sky',
+                    ],
+
+                    [
+                        'field' => 'unit_id',
+                        'label' => 'الوحدة',
+                        'icon'  => 'fas fa-door-open',
+                        'color' => 'purple',
+                    ],
+
+                    [
+                        'field' => 'tenant_id',
+                        'label' => 'المستأجر',
+                        'icon'  => 'fas fa-user',
+                        'color' => 'blue',
+                    ],
+
+                    [
+                        'field' => 'branch_id',
+                        'label' => 'الفرع',
+                        'icon'  => 'fas fa-code-branch',
+                        'color' => 'orange',
+                    ],
+
+                    [
+                        'field' => 'payment_frequency',
+                        'label' => 'دورية الدفع',
+                        'icon'  => 'fas fa-calendar-alt',
+                        'color' => 'green',
+                    ],
+
+                    [
+                        'field' => 'payment_day',
+                        'label' => 'يوم الدفع',
+                        'icon'  => 'fas fa-calendar-day',
+                        'color' => 'sky',
+                    ],
+
+                    [
+                        'field' => 'deposit_amount',
+                        'label' => 'مبلغ التأمين',
+                        'icon'  => 'fas fa-wallet',
+                        'color' => 'gold',
+                    ],
+
+                    [
+                        'field' => 'grace_period_days',
+                        'label' => 'فترة السماح',
+                        'icon'  => 'fas fa-clock',
+                        'color' => 'purple',
+                    ],
+
+                    [
+                        'field' => 'late_fee_per_day',
+                        'label' => 'غرامة التأخير اليومية',
+                        'icon'  => 'fas fa-triangle-exclamation',
+                        'color' => 'red',
+                    ],
+
+                    [
+                        'field' => 'actual_end_date',
+                        'label' => 'تاريخ الانتهاء الفعلي',
+                        'icon'  => 'fas fa-calendar-xmark',
+                        'color' => 'orange',
+                    ],
+                ],
+
+                'notes_field' => 'notes',
+            ],
         ],
     ],
-],
 
 
 

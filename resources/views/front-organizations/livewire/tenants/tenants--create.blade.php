@@ -1,6 +1,6 @@
 <div>
-    {{--  اظافة مtenant  --}}
     @livewire('front-organizations.shared.universal-form', [
-        'entityKey' => 'tenants'
+        'entityKey' => 'tenants',
+        'viewName' => 'universal-form',
     ])
 </div>

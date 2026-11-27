@@ -1,16 +1,22 @@
 <div wire:key="grid-{{ $entityKey }}">
+
     @php
     $primaryKey = $config['primary_key'] ?? 'id';
     $nameField = $config['name_field'] ?? $primaryKey;
-    $entityName = $config['entity_name'] ?? 'سجلات';
+    $entityName = $config['entity_name'] ?? 'السجلات';
     $entitySingle = $config['entity_singular'] ?? 'سجل';
-    $subTitle = $config['sub_section_title'] ?? 'العناصر المرتبطة';
-    $subIcon = $config['sub_section_icon'] ?? 'fas fa-list';
+
     $mainIcon = $config['icon'] ?? 'fas fa-table';
-    $statusLabels = $config['status']['labels'] ?? ['active'=>'نشط','inactive'=>'غير نشط','blocked'=>'محظور'];
+    $statusConfig = $config['status'] ?? [];
     $relationsCfg = $config['relations'] ?? [];
-    $firstRelation = !empty($relationsCfg) ? array_key_first($relationsCfg) : null;
+
+    $statusLabels = $statusConfig['labels'] ?? [
+    'active' => 'نشط',
+    'inactive' => 'غير نشط',
+    'blocked' => 'محظور',
+    ];
     @endphp
+
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
@@ -1006,512 +1012,1501 @@
                 width: 100%;
             }
         }
-    </style>
 
+        .gg-modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: rgba(15, 43, 70, 0.65);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .gg-modal-content {
+            width: 100%;
+            max-width: 1000px;
+            max-height: 90vh;
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            animation: ggModalShow 0.2s ease-out;
+        }
+
+        .gg-modal-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 18px 24px;
+            background: #0F2B46;
+            color: #fff;
+            flex-shrink: 0;
+        }
+
+        .gg-modal-title {
+            flex: 1;
+        }
+
+        .gg-modal-title h2 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .gg-modal-title p {
+            margin: 5px 0 0;
+            color: #CBD5E1;
+            font-size: 13px;
+        }
+
+        .gg-modal-close {
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.15);
+            color: #fff;
+            font-size: 22px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: 0.2s;
+        }
+
+        .gg-modal-close:hover {
+            background: #DC2626;
+            transform: rotate(90deg);
+        }
+
+        .gg-modal-body {
+            padding: 24px;
+            overflow-y: auto;
+            flex: 1;
+            min-height: 0;
+        }
+
+        @keyframes ggModalShow {
+            from {
+                opacity: 0;
+                transform: translateY(15px) scale(0.98);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .gg-modal-overlay {
+                padding: 10px;
+            }
+
+            .gg-modal-content {
+                max-height: 95vh;
+            }
+
+            .gg-modal-body {
+                padding: 16px;
+            }
+        }
+
+        /* =========================================================
+   ROYAL ESTATE — DETAILS MODAL
+========================================================= */
+
+        .gg-modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            padding: 24px;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            background: rgba(10, 27, 44, .72);
+            backdrop-filter: blur(6px);
+            overflow-y: auto;
+        }
+
+        /* Main Modal */
+        .gg-modal-content {
+            width: 100%;
+            max-width: 1050px;
+            max-height: 92vh;
+
+            display: flex;
+            flex-direction: column;
+
+            background: #F7F9FC;
+            border: 1px solid rgba(255, 255, 255, .5);
+            border-radius: 20px;
+
+            overflow: hidden;
+
+            box-shadow: 0 25px 80px rgba(0, 0, 0, .3);
+
+            animation: royalDetailsEnter .25s ease-out;
+        }
+
+        /* Header */
+        .gg-details-header {
+            position: relative;
+
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+
+            padding: 25px 30px;
+
+            background: linear-gradient(120deg, #0F2B46, #1B4D7A);
+            color: #fff;
+
+            flex-shrink: 0;
+        }
+
+        .gg-details-heading {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            min-width: 0;
+        }
+
+        .gg-details-icon {
+            width: 58px;
+            height: 58px;
+            flex-shrink: 0;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            border-radius: 16px;
+            background: rgba(201, 162, 39, .16);
+            border: 1px solid rgba(232, 203, 92, .45);
+
+            color: #E8CB5C;
+            font-size: 25px;
+        }
+
+        .gg-details-eyebrow {
+            display: block;
+            margin-bottom: 5px;
+
+            color: #E8CB5C;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 2px;
+        }
+
+        .gg-details-header h2 {
+            margin: 0;
+            color: #fff;
+            font-size: 21px;
+            font-weight: 800;
+        }
+
+        .gg-details-header p {
+            margin: 7px 0 0;
+            color: #D6E2EF;
+            font-size: 13px;
+        }
+
+        .gg-details-close {
+            width: 42px;
+            height: 42px;
+            flex-shrink: 0;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            border: 1px solid rgba(255, 255, 255, .2);
+            border-radius: 12px;
+
+            background: rgba(255, 255, 255, .1);
+            color: #fff;
+
+            font-size: 21px;
+            cursor: pointer;
+            transition: .2s;
+        }
+
+        .gg-details-close:hover {
+            background: #DC2626;
+            border-color: #DC2626;
+            transform: rotate(90deg);
+        }
+
+        /* Body */
+        .gg-modal-body {
+            padding: 28px;
+            overflow-y: auto;
+            flex: 1;
+            min-height: 0;
+        }
+
+        /* Section Heading */
+        .gg-details-section-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+
+            margin-bottom: 18px;
+        }
+
+        .gg-details-section-label {
+            display: block;
+            margin-bottom: 5px;
+
+            color: #94A3B8;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 1.2px;
+        }
+
+        .gg-details-section-heading h3 {
+            margin: 0;
+            color: #0F2B46;
+            font-size: 17px;
+            font-weight: 800;
+        }
+
+        .gg-details-count {
+            padding: 7px 13px;
+
+            border-radius: 20px;
+            background: #E8EEF5;
+            color: #1B4D7A;
+
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        /* Details Grid */
+        .gg-details-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .gg-detail-item {
+            min-width: 0;
+            padding: 17px;
+
+            background: #fff;
+            border: 1px solid #E2E8F0;
+            border-radius: 13px;
+
+            transition: .2s;
+        }
+
+        .gg-detail-item:hover {
+            border-color: #C9A227;
+            box-shadow: 0 5px 18px rgba(15, 43, 70, .06);
+            transform: translateY(-2px);
+        }
+
+        .gg-detail-item-label {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+
+            margin-bottom: 11px;
+
+            color: #64748B;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .gg-detail-field-icon {
+            width: 28px;
+            height: 28px;
+            flex-shrink: 0;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            border-radius: 8px;
+            background: #EEF3F8;
+            color: #1B4D7A;
+        }
+
+        .gg-detail-item-value {
+            color: #0F2B46;
+            font-size: 14px;
+            font-weight: 700;
+            line-height: 1.8;
+            overflow-wrap: anywhere;
+        }
+
+        /* Relations */
+        .gg-details-relation-section {
+            margin-top: 30px;
+            padding-top: 25px;
+            border-top: 1px solid #E2E8F0;
+        }
+
+        .gg-rel-list {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .gg-rel-item {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+
+            min-width: 0;
+            padding: 14px;
+
+            background: #fff;
+            border: 1px solid #E2E8F0;
+            border-radius: 13px;
+
+            transition: .2s;
+        }
+
+        .gg-rel-item:hover {
+            border-color: #C9A227;
+            background: #FFFEFA;
+        }
+
+        .gg-rel-avatar {
+            width: 43px;
+            height: 43px;
+            flex-shrink: 0;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            border-radius: 12px;
+            background: linear-gradient(135deg, #0F2B46, #1B4D7A);
+
+            color: #E8CB5C;
+            font-size: 17px;
+            font-weight: 800;
+        }
+
+        .gg-rel-info {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .gg-rel-name {
+            margin-bottom: 6px;
+            color: #0F2B46;
+            font-size: 13px;
+            font-weight: 800;
+            overflow-wrap: anywhere;
+        }
+
+        .gg-rel-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+
+            color: #64748B;
+            font-size: 11px;
+        }
+
+        .gg-rel-meta span {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .gg-rel-arrow {
+            color: #C9A227;
+            font-size: 12px;
+        }
+
+        /* Empty Relations */
+        .gg-details-empty {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+
+            padding: 30px;
+
+            border: 1px dashed #CBD5E1;
+            border-radius: 14px;
+
+            color: #94A3B8;
+            font-size: 13px;
+        }
+
+        .gg-details-empty i {
+            font-size: 28px;
+            color: #C9A227;
+        }
+
+        /* Footer */
+        .gg-details-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+
+            padding: 16px 28px;
+
+            background: #fff;
+            border-top: 1px solid #E2E8F0;
+
+            flex-shrink: 0;
+        }
+
+        .gg-details-footer>span {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+
+            color: #64748B;
+            font-size: 11px;
+        }
+
+        .gg-details-footer>span i {
+            color: #059669;
+        }
+
+        .gg-details-footer-close {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+
+            padding: 10px 19px;
+
+            border: none;
+            border-radius: 9px;
+
+            background: #0F2B46;
+            color: #fff;
+
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: .2s;
+        }
+
+        .gg-details-footer-close:hover {
+            background: #1B4D7A;
+            transform: translateY(-1px);
+        }
+
+        /* Animation */
+        @keyframes royalDetailsEnter {
+            from {
+                opacity: 0;
+                transform: translateY(15px) scale(.98);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .gg-details-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 600px) {
+            .gg-modal-overlay {
+                padding: 8px;
+            }
+
+            .gg-modal-content {
+                max-height: 96vh;
+                border-radius: 14px;
+            }
+
+            .gg-details-header {
+                padding: 17px;
+            }
+
+            .gg-details-icon {
+                width: 45px;
+                height: 45px;
+                font-size: 20px;
+            }
+
+            .gg-details-header h2 {
+                font-size: 17px;
+            }
+
+            .gg-modal-body {
+                padding: 17px;
+            }
+
+            .gg-details-grid,
+            .gg-rel-list {
+                grid-template-columns: 1fr;
+            }
+
+            .gg-details-footer {
+                padding: 13px 16px;
+            }
+        }
+
+        /* Compact Create / Edit Modal */
+        .gg-modal.large {
+            width: min(850px, 94vw);
+            max-width: 850px;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 16px;
+        }
+
+        /* Fixed Header */
+        .gg-modal.large .gg-modal-header {
+            flex-shrink: 0;
+        }
+
+        /* Scrollable Form Body */
+        .gg-modal.large .gg-modal-body {
+            flex: 1;
+            min-height: 0;
+            max-height: calc(80vh - 145px);
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 16px 20px;
+        }
+
+        /* Compact Fields Grid */
+        .gg-modal.large .gg-details-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        /* Compact Field */
+        .gg-modal.large .gg-detail-item {
+            min-width: 0;
+            padding: 10px;
+            border: 1px solid #E2E8F0;
+            border-radius: 10px;
+            background: #fff;
+        }
+
+        /* Fixed Footer */
+        .gg-modal.large .gg-modal-footer {
+            flex-shrink: 0;
+            padding: 12px 20px;
+            border-top: 1px solid #E2E8F0;
+            background: #fff;
+        }
+
+        /* Scrollbar */
+        .gg-modal.large .gg-modal-body::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .gg-modal.large .gg-modal-body::-webkit-scrollbar-thumb {
+            background: #C9A227;
+            border-radius: 10px;
+        }
+
+        .gg-modal.large .gg-modal-body::-webkit-scrollbar-track {
+            background: #EEF2F7;
+        }
+
+        /* Mobile */
+        @media (max-width: 600px) {
+            .gg-modal.large {
+                width: 95vw;
+                max-height: 88vh;
+            }
+
+            .gg-modal.large .gg-modal-body {
+                max-height: calc(88vh - 145px);
+                padding: 12px;
+            }
+
+            .gg-modal.large .gg-details-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
     <div class="gg-wrap">
 
-        {{-- ===== Toolbar ===== --}}
+        {{-- Toolbar --}}
         <div class="gg-toolbar">
-            <div class="gg-toolbar-icon"><i class="{{ $mainIcon }}"></i></div>
+
+            <div class="gg-toolbar-icon">
+                <i class="{{ $mainIcon }}"></i>
+            </div>
+
             <div class="gg-toolbar-text">
                 <h1>{{ $config['title'] ?? 'إدارة '.$entityName }}</h1>
                 <p>{{ $config['subtitle'] ?? 'عرض وإدارة '.$entityName }}</p>
             </div>
+
             <div class="gg-toolbar-actions">
                 @if (!empty($config['actions']['create']))
-                <button type="button" class="gg-btn gg-btn-primary" wire:click="openCreate">
+                <button type="button" class="gg-btn gg-btn-primary" wire:click="openRecordModal">
+
                     <i class="fas fa-plus"></i>
                     إضافة {{ $entitySingle }}
+
                 </button>
                 @endif
             </div>
+
         </div>
 
-        {{-- ===== Filters ===== --}}
+        {{-- Filters --}}
         <div class="gg-filters">
+
             <div class="gg-filters-grid">
 
-                {{-- البحث --}}
+                {{-- Search --}}
                 <div class="gg-field gg-field-wide">
-                    <label class="gg-label"><i class="fas fa-search"></i> بحث</label>
+
+                    <label class="gg-label">
+                        <i class="fas fa-search"></i>
+                        بحث
+                    </label>
+
                     <div class="gg-search-wrap">
                         <i class="fas fa-search"></i>
+
                         <input type="text" class="gg-input" wire:model.live.debounce.400ms="search"
                             placeholder="بحث في {{ $entityName }}...">
                     </div>
+
                 </div>
 
-                {{-- الفلاتر من config --}}
+                {{-- Dynamic filters --}}
                 @foreach (($config['filters'] ?? []) as $filter)
+
                 @php
-                $fk = $filter['key'] ?? '';
+                $fk = $filter['key'] ?? null;
                 $ftype = $filter['type'] ?? 'select';
-                if ($ftype === 'sort') continue;
                 @endphp
-                @if ($fk)
-                @if ($ftype === 'date')
+
+                @if ($fk && !in_array($ftype, ['sort', 'search'], true))
+
                 <div class="gg-field">
-                    <label class="gg-label">
-                        <i class="{{ $filter['icon'] ?? 'fas fa-calendar' }}"></i>
-                        {{ $filter['label'] ?? $fk }}
-                    </label>
-                    <input type="date" class="gg-input" wire:model.live="filters.{{ $fk }}">
-                </div>
-                @else
-                <div class="gg-field">
+
                     <label class="gg-label">
                         <i class="{{ $filter['icon'] ?? 'fas fa-filter' }}"></i>
                         {{ $filter['label'] ?? $fk }}
                     </label>
+
+                    @if ($ftype === 'date')
+
+                    <input type="date" class="gg-input" wire:model.live="filters.{{ $fk }}">
+
+                    @elseif ($ftype === 'number')
+
+                    <input type="number" class="gg-input" wire:model.live="filters.{{ $fk }}">
+
+                    @else
+
+                    @php
+                    $source = $filter['options_source'] ?? null;
+                    $filterOptions = $source
+                    ? ($lookups[$source] ?? [])
+                    : ($filter['options'] ?? [
+                    ['value' => 'all', 'label' => 'الكل']
+                    ]);
+                    @endphp
+
                     <select class="gg-select" wire:model.live="filters.{{ $fk }}">
-                        @if (!empty($filter['options_source']) && $filter['options_source'] === 'organization_id')
+
                         <option value="all">الكل</option>
-                        @foreach ($organizations as $org)
-                        <option value="{{ $org['id'] }}">{{ $org['name'] }}</option>
+
+                        @foreach ($filterOptions as $option)
+
+                        @php
+                        $optionValue = $option['value'] ?? $option['id'] ?? '';
+                        $optionLabel = $option['label'] ?? $option['name'] ?? '';
+                        @endphp
+
+                        <option value="{{ $optionValue }}">
+                            {{ $optionLabel }}
+                        </option>
+
                         @endforeach
-                        @else
-                        @foreach (($filter['options'] ?? [['value'=>'all','label'=>'الكل']]) as $opt)
-                        <option value="{{ $opt['value'] }}">{{ $opt['label'] }}</option>
-                        @endforeach
-                        @endif
+
                     </select>
+
+                    @endif
+
                 </div>
+
                 @endif
-                @endif
+
                 @endforeach
 
-                {{-- ترتيب --}}
+                {{-- Sort --}}
                 @foreach (($config['filters'] ?? []) as $filter)
+
                 @if (($filter['type'] ?? '') === 'sort')
+
                 <div class="gg-field">
-                    <label class="gg-label"><i class="fas fa-sort"></i> الترتيب</label>
-                    <select class="gg-select" wire:model.live="filters.sort">
-                        @foreach (($filter['options'] ?? []) as $opt)
-                        <option value="{{ $opt['value'] }}">{{ $opt['label'] }}</option>
+
+                    <label class="gg-label">
+                        <i class="fas fa-sort"></i>
+                        الترتيب
+                    </label>
+
+                    <select class="gg-select" wire:model.live="filters.{{ $filter['key'] ?? 'sort' }}">
+
+                        @foreach (($filter['options'] ?? []) as $option)
+
+                        <option value="{{ $option['value'] }}">
+                            {{ $option['label'] }}
+                        </option>
+
                         @endforeach
+
                     </select>
+
                 </div>
+
                 @endif
+
                 @endforeach
 
-                {{-- مسح --}}
+                {{-- Clear filters --}}
                 <div class="gg-field" style="justify-content:flex-end;">
+
                     <label class="gg-label">&nbsp;</label>
+
                     <button type="button" class="gg-btn-clear" wire:click="clearFilters">
-                        <i class="fas fa-rotate-left"></i> مسح
+
+                        <i class="fas fa-rotate-left"></i>
+                        مسح الفلاتر
+
                     </button>
+
                 </div>
 
             </div>
+
         </div>
 
-        {{-- ===== جزاء عرض بيانات ===== --}}
+        {{-- Records --}}
         <div class="gg-content">
+
             <div class="gg-card">
 
-                @if (count($records['items']) === 0)
+                @if ($records->isEmpty())
+
                 <div class="gg-empty">
+
                     <i class="fas fa-inbox"></i>
+
                     <h3>لا توجد {{ $entityName }}</h3>
+
                     <p>لم يتم العثور على أي نتائج مطابقة.</p>
+
                 </div>
+
                 @else
+
                 <div class="gg-table-wrap">
+
                     <table class="gg-table">
+
                         <thead>
+
                             <tr>
-                                <th style="width:220px;">{{ $entitySingle }}</th>
-                                @foreach(($config['main_fields'] ?? []) as $field)
-                                @php
-                                $key = $field['key'] ?? '';
-                                $isList = $field['show_in_list'] ?? false;
-                                $isName = in_array($key, [$nameField, 'phone', 'id_number', 'status'], true);
-                                @endphp
-                                @if ($isList || ($isName && !in_array($key, ['full_name','name'])))
-                                @if (!in_array($key, ['full_name','name','notes','address']))
-                                <th>{{ $field['label'] ?? $key }}</th>
-                                @endif
-                                @endif
-                                @endforeach
-                                <th>الحالة</th>
-                                <th style="width:160px; text-align:left;">الإجراءات</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($records['items'] as $row)
-                            @php
-                            $rid = $row[$primaryKey] ?? null;
-                            $name = $row[$nameField] ?? ($row['full_name'] ?? ($row['name'] ?? '—'));
-                            $status = $row['status'] ?? 'active';
-                            @endphp
-                            <tr wire:key="row-{{ $rid }}">
-                                <td>
-                                    <div class="gg-user">
-                                        <div class="gg-avatar {{ $status }}">
-                                            {{ mb_substr($name, 0, 1) ?: '?' }}
-                                        </div>
-                                        <div>
-                                            <div class="gg-user-name">{{ $name }}</div>
-                                            <div class="gg-user-sub">
-                                                @if (!empty($row['phone']))
-                                                <i class="fas fa-mobile-screen"></i> {{ $row['phone'] }}
-                                                @endif
-                                            </div>
-                                        </div>
-                                    </div>
-                                </td>
+
+                                <th style="width:220px;">
+                                    {{ $entitySingle }}
+                                </th>
 
                                 @foreach (($config['main_fields'] ?? []) as $field)
+
                                 @php
                                 $key = $field['key'] ?? '';
                                 $isList = $field['show_in_list'] ?? false;
-                                $isName = in_array($key, [$nameField, 'phone', 'id_number', 'status'], true);
-                                $col = $field['column'] ?? $key;
+
+                                $isName = in_array(
+                                $key,
+                                [$nameField, 'phone', 'id_number'],
+                                true
+                                );
                                 @endphp
-                                @if (($isList || ($isName && !in_array($key, ['full_name','name']))) && !in_array($key,
-                                ['full_name','name','notes','address','status']))
-                                @php
-                                $val = $row[$col] ?? null;
-                                if ($field['type'] === 'select' && $val !== null && isset($labelMaps[$key][$val])) {
-                                $val = $labelMaps[$key][$val];
-                                }
-                                if (isset($row['_labels'][$col])) {
-                                $val = $row['_labels'][$col];
-                                }
-                                @endphp
-                                <td>{{ $val ?: '—' }}</td>
+
+                                @if (
+                                ($isList || $isName) &&
+                                !in_array($key, [
+                                'full_name',
+                                'name',
+                                'notes',
+                                'address',
+                                'status'
+                                ], true)
+                                )
+
+                                <th>
+                                    {{ $field['label'] ?? $key }}
+                                </th>
+
                                 @endif
+
                                 @endforeach
-                                {{-- جزاء محظور غير محظور نشط غير نشط --}}
+
+                                <th>الحالة</th>
+
+                                <th style="width:160px;text-align:left;">
+                                    الإجراءات
+                                </th>
+
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            @foreach ($records as $record)
+
+                            @php
+                            $row = (array) $record;
+
+                            $rid = $row[$primaryKey] ?? null;
+
+                            $name = $row[$nameField]
+                            ?? $row['full_name']
+                            ?? $row['name']
+                            ?? '—';
+
+                            $status = $row['status_key'] ?? 'active';
+
+                            $statusLabel = $row['status_label']
+                            ?? $statusLabels[$status]
+                            ?? $status;
+                            @endphp
+
+                            <tr wire:key="row-{{ $rid }}">
+
+                                {{-- Main identity --}}
                                 <td>
-                                    @if ($entityKey === 'tenants')
 
-                                    <div style="display:flex; flex-direction:column; gap:5px;">
+                                    <div class="gg-user">
 
-                                        <span class="gg-pill {{ $status }}">
-                                            <i class="fas fa-circle" style="font-size:.4rem;"></i>
-                                            {{ $status === 'active' ? 'نشط' : 'غير نشط' }}
-                                        </span>
+                                        <div class="gg-avatar {{ $status }}">
+                                            {{ mb_substr((string) $name, 0, 1) ?: '?' }}
+                                        </div>
 
-                                        @if ((int) ($row['is_blacklisted'] ?? 0) === 1)
-                                        <span class="gg-pill blocked">
-                                            <i class="fas fa-ban"></i>
-                                            محظور
-                                        </span>
-                                        @else
-                                        <span class="gg-pill active">
-                                            <i class="fas fa-check-circle"></i>
-                                            غير محظور
-                                        </span>
-                                        @endif
+                                        <div>
+
+                                            <div class="gg-user-name">
+                                                {{ $name }}
+                                            </div>
+
+                                            <div class="gg-user-sub">
+
+                                                @if (!empty($row['phone']))
+                                                <i class="fas fa-mobile-screen"></i>
+                                                {{ $row['phone'] }}
+                                                @endif
+
+                                            </div>
+
+                                        </div>
 
                                     </div>
 
-                                    @else
+                                </td>
+
+                                {{-- Configured columns --}}
+                                @foreach (($config['main_fields'] ?? []) as $field)
+
+                                @php
+                                $key = $field['key'] ?? '';
+                                $column = $field['column'] ?? $key;
+
+                                $isList = $field['show_in_list'] ?? false;
+
+                                $isName = in_array(
+                                $key,
+                                [$nameField, 'phone', 'id_number'],
+                                true
+                                );
+
+                                $showColumn = (
+                                $isList || $isName
+                                ) && !in_array($key, [
+                                'full_name',
+                                'name',
+                                'notes',
+                                'address',
+                                'status'
+                                ], true);
+                                @endphp
+
+                                @if ($showColumn)
+
+                                @php
+                                $value = $row[$column] ?? null;
+
+                                if (!empty($field['options_source']) || !empty($field['lookup'])) {
+                                $options = $this->fieldOptions($field);
+
+                                foreach ($options as $option) {
+                                $optionValue = $option['value'] ?? $option['id'] ?? null;
+
+                                if ((string) $optionValue === (string) $value) {
+                                $value = $option['label'] ?? $option['name'] ?? $value;
+                                break;
+                                }
+                                }
+                                }
+
+                                if (isset($row['_labels'][$column])) {
+                                $value = $row['_labels'][$column];
+                                }
+                                @endphp
+
+                                <td>
+                                    {{ is_scalar($value) ? ($value !== '' ? $value : '—') : '—' }}
+                                </td>
+
+                                @endif
+
+                                @endforeach
+
+                                {{-- Status --}}
+                                <td>
 
                                     <span class="gg-pill {{ $status }}">
+
                                         <i class="fas fa-circle" style="font-size:.4rem;"></i>
-                                        {{ $statusLabels[$status] ?? $status }}
+
+                                        {{ $statusLabel }}
+
                                     </span>
 
-                                    @endif
                                 </td>
 
-
-                                {{-- بببببببببببب --}}
-
+                                {{-- Actions --}}
                                 <td>
+
                                     <div class="gg-actions">
 
-                                        {{-- عرض --}}
+                                        {{-- View --}}
                                         @if (!empty($config['actions']['view']))
+
                                         <button type="button" class="gg-action-btn view"
-                                            wire:click="openView({{ $rid }})" title="عرض التفاصيل">
+                                            wire:click="selectRecord({{ $rid }})" title="عرض التفاصيل">
+
                                             <i class="fas fa-eye"></i>
+
                                         </button>
+
                                         @endif
 
-                                        {{-- تعديل --}}
-                                        @if (!empty($config['actions']['edit']) && $rid !== null)
+                                        {{-- Edit --}}
+                                        @if (!empty($config['actions']['edit']))
+
                                         <button type="button" class="gg-action-btn edit"
-                                            wire:click="openEdit({{ (int) $rid }})" wire:loading.attr="disabled"
+                                            wire:click="openRecordModal({{ (int) $rid }})" wire:loading.attr="disabled"
                                             title="تعديل">
+
                                             <i class="fas fa-pen"></i>
-                                        </button>
-                                        @endif
 
-                                        {{-- إجراءات المستأجرين --}}
-                                        @if ($entityKey === 'tenants')
-
-                                        {{-- حظر أو إلغاء الحظر --}}
-                                        @if (!empty($config['actions']['blacklist']))
-
-                                        @if ((int) ($row['is_blacklisted'] ?? 0) === 1)
-                                        <button type="button" class="gg-action-btn unblock"
-                                            wire:click="toggleTenantBlacklist({{ $rid }})" wire:loading.attr="disabled"
-                                            title="إلغاء الحظر">
-                                            <i class="fas fa-unlock"></i>
                                         </button>
-                                        @else
-                                        <button type="button" class="gg-action-btn block"
-                                            wire:click="toggleTenantBlacklist({{ $rid }})" wire:loading.attr="disabled"
-                                            title="حظر المستأجر">
-                                            <i class="fas fa-ban"></i>
-                                        </button>
-                                        @endif
 
                                         @endif
 
-                                        {{-- تنشيط أو إلغاء التنشيط --}}
-                                        @if (!empty($config['actions']['activate']))
-
-                                        @if ((int) ($row['is_active'] ?? 1) === 1)
-                                        <button type="button" class="gg-action-btn block"
-                                            wire:click="toggleTenantActive({{ $rid }})" wire:loading.attr="disabled"
-                                            title="إلغاء التنشيط">
-                                            <i class="fas fa-power-off"></i>
-                                        </button>
-                                        @else
-                                        <button type="button" class="gg-action-btn unblock"
-                                            wire:click="toggleTenantActive({{ $rid }})" wire:loading.attr="disabled"
-                                            title="تنشيط المستأجر">
-                                            <i class="fas fa-check-circle"></i>
-                                        </button>
-                                        @endif
-
-                                        @endif
-
-                                        @else
-
-                                        {{-- إجراء الحالة العام لبقية الكيانات --}}
+                                        {{-- Status --}}
                                         @if (!empty($config['actions']['status']))
 
-                                        @if ($status === 'blocked')
-                                        <button type="button" class="gg-action-btn unblock"
-                                            wire:click="toggleStatus({{ $rid }})" title="تفعيل">
-                                            <i class="fas fa-unlock"></i>
+                                        <button type="button"
+                                            class="gg-action-btn {{ $status === 'blocked' ? 'unblock' : 'block' }}"
+                                            wire:click="toggleRecordStatus({{ (int) $rid }})"
+                                            wire:loading.attr="disabled" title="تغيير الحالة">
+
+                                            <i class="fas {{ $status === 'blocked' ? 'fa-unlock' : 'fa-ban' }}"></i>
+
                                         </button>
-                                        @else
-                                        <button type="button" class="gg-action-btn block"
-                                            wire:click="openToggle({{ $rid }})" title="حظر">
-                                            <i class="fas fa-ban"></i>
-                                        </button>
-                                        @endif
 
                                         @endif
 
-                                        @endif
-
-                                        {{-- حذف --}}
+                                        {{-- Delete --}}
                                         @if (!empty($config['actions']['delete']))
+
                                         <button type="button" class="gg-action-btn delete"
-                                            wire:click="openDelete({{ $rid }})" title="حذف">
+                                            wire:click="openDeleteModal({{ (int) $rid }})" title="حذف">
+
                                             <i class="fas fa-trash"></i>
+
                                         </button>
+
                                         @endif
 
                                     </div>
+
                                 </td>
+
                             </tr>
+
                             @endforeach
+
                         </tbody>
+
                     </table>
+
                 </div>
 
                 {{-- Pagination --}}
                 <div class="gg-pagination">
+
                     <div class="gg-pagination-info">
-                        عرض {{ $records['paginator']->firstItem() ?? 0 }}
-                        - {{ $records['paginator']->lastItem() ?? 0 }}
-                        من {{ $records['paginator']->total() }}
+
+                        عرض {{ $records->firstItem() ?? 0 }}
+                        -
+                        {{ $records->lastItem() ?? 0 }}
+                        من {{ $records->total() }}
+
                     </div>
+
                     <div class="gg-pagination-controls">
+
                         <button type="button" class="gg-page-btn" wire:click="previousPage"
-                            @disabled($records['paginator']->onFirstPage())>
+                            @disabled($records->onFirstPage())>
+
                             <i class="fas fa-chevron-right"></i>
+
                         </button>
-                        @foreach ($records['paginator']->getUrlRange(
-                        max(1, $records['paginator']->currentPage() - 2),
-                        min($records['paginator']->lastPage(), $records['paginator']->currentPage() + 2)
-                        ) as $page => $url)
+
+                        @foreach (
+                        $records->getUrlRange(
+                        max(1, $records->currentPage() - 2),
+                        min($records->lastPage(), $records->currentPage() + 2)
+                        ) as $page => $url
+                        )
+
                         <button type="button"
-                            class="gg-page-btn {{ $page === $records['paginator']->currentPage() ? 'active' : '' }}"
+                            class="gg-page-btn {{ $page === $records->currentPage() ? 'active' : '' }}"
                             wire:click="gotoPage({{ $page }})">
+
                             {{ $page }}
+
                         </button>
+
                         @endforeach
+
                         <button type="button" class="gg-page-btn" wire:click="nextPage"
-                            @disabled(!$records['paginator']->hasMorePages())>
+                            @disabled(!$records->hasMorePages())>
+
                             <i class="fas fa-chevron-left"></i>
+
                         </button>
+
                     </div>
+
                 </div>
+
                 @endif
 
             </div>
         </div>
 
-        {{-- ===== View Modal ===== --}}
-        @if ($viewingRecord && $modalType === 'view')
-        @php
-        $v = $viewingRecord;
-        $vName = $v[$nameField] ?? ($v['full_name'] ?? ($v['name'] ?? '—'));
-        $vStatus = $v['status'] ?? 'active';
-        @endphp
-        <div class="gg-overlay" wire:click.self="closeModal">
-            <div class="gg-modal large">
-                <div class="gg-modal-header">
-                    <div class="gg-modal-icon"><i class="fas fa-id-badge"></i></div>
-                    <div class="gg-modal-title">
-                        <h2>تفاصيل {{ $entitySingle }}</h2>
-                        <p>عرض شامل للبيانات والعلاقات</p>
+
+        {{-- ============================================================
+        Selected Record Details — Popup Modal
+        ============================================================ --}}
+
+        {{-- ============================================================
+        ROYAL ESTATE — RECORD DETAILS MODAL
+        ============================================================ --}}
+
+        @if ($selectedRecord && !empty($config['actions']['view']))
+
+        <div class="gg-modal-overlay" wire:key="details-modal-{{ $selectedId }}" wire:click.self="selectRecord(null)">
+
+            <div class="gg-modal-content">
+
+                {{-- Header --}}
+                <div class="gg-details-header">
+
+                    <div class="gg-details-heading">
+
+                        <div class="gg-details-icon">
+                            <i class="fas fa-id-card"></i>
+                        </div>
+
+                        <div>
+                            <span class="gg-details-eyebrow">
+                                SMART ESTATE
+                            </span>
+
+                            <h2>تفاصيل {{ $entitySingle }}</h2>
+
+                            <p>
+                                {{ $selectedRecord[$nameField]
+                                ?? $selectedRecord['full_name']
+                                ?? $selectedRecord['name']
+                                ?? '—' }}
+                            </p>
+                        </div>
+
                     </div>
-                    <button type="button" class="gg-modal-close" wire:click="closeModal">
+
+                    <button type="button" class="gg-details-close" wire:click="selectRecord(null)"
+                        title="إغلاق التفاصيل" aria-label="إغلاق">
                         <i class="fas fa-xmark"></i>
                     </button>
+
                 </div>
 
+                {{-- Body --}}
                 <div class="gg-modal-body">
-                    {{-- Header --}}
-                    <div class="gg-details-header">
-                        <div class="gg-details-avatar {{ $vStatus }}">
-                            {{ mb_substr($vName, 0, 1) ?: '?' }}
-                        </div>
+
+                    {{-- Section Title --}}
+                    <div class="gg-details-section-heading">
                         <div>
-                            <div class="gg-details-name">{{ $vName }}</div>
-                            <span class="gg-pill {{ $vStatus }}">
-                                <i class="fas fa-circle" style="font-size:.4rem;"></i>
-                                {{ $statusLabels[$vStatus] ?? $vStatus }}
+                            <span class="gg-details-section-label">
+                                RECORD INFORMATION
                             </span>
+                            <h3>المعلومات الأساسية</h3>
                         </div>
+
+                        <span class="gg-details-count">
+                            {{ count($config['main_fields'] ?? []) }} حقل
+                        </span>
                     </div>
 
-                    {{-- Details Grid --}}
+                    {{-- Main Fields --}}
                     <div class="gg-details-grid">
+
                         @foreach (($config['main_fields'] ?? []) as $field)
+
                         @php
                         $key = $field['key'] ?? '';
-                        $col = $field['column'] ?? $key;
-                        if (($field['is_status'] ?? false) && !isset($field['column'])) continue;
-                        $val = $v[$col] ?? null;
-                        if (isset($v['_labels'][$col])) $val = $v['_labels'][$col];
-                        if ($field['type'] === 'select' && $val !== null && isset($labelMaps[$key][$val])) {
-                        $val = $labelMaps[$key][$val];
-                        }
                         @endphp
+
+                        @if ($key)
+
                         <div class="gg-detail-item">
+
                             <div class="gg-detail-item-label">
-                                <i class="{{ $field['icon'] ?? 'fas fa-circle' }}"></i>
-                                {{ $field['label'] ?? $key }}
+                                <span class="gg-detail-field-icon">
+                                    <i class="{{ $field['icon'] ?? 'fas fa-circle-info' }}"></i>
+                                </span>
+
+                                <span>
+                                    {{ $field['label'] ?? $key }}
+                                </span>
                             </div>
-                            <div class="gg-detail-item-value {{ $val ? '' : 'empty' }}">
-                                {{ $val ?: 'غير محدد' }}
+
+
+                            <div class="gg-detail-item-value">
+
+                                @if (($field['type'] ?? '') === 'file')
+
+                                @php
+                                $fileValue = $selectedRecord[$key] ?? null;
+                                $uploadConfig = $field['upload'] ?? [];
+
+                                $disk = $uploadConfig['disk'] ?? 'public';
+
+                                // دعم القيمة النصية أو JSON أو المصفوفة
+                                if (is_string($fileValue)) {
+                                $decoded = json_decode($fileValue, true);
+
+                                if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                                $fileValue = $decoded;
+                                }
+                                }
+
+                                // استخراج مسار الملف
+                                $filePath = is_array($fileValue)
+                                ? ($fileValue['path'] ?? $fileValue['file'] ?? $fileValue['url'] ?? null)
+                                : $fileValue;
+
+                                // اسم الملف
+                                $fileName = is_array($fileValue)
+                                ? ($fileValue['name'] ?? basename((string) $filePath))
+                                : basename((string) $filePath);
+
+                                $isExternalUrl = is_string($filePath)
+                                && preg_match('/^https?:\/\//i', $filePath);
+
+                                $fileExists = false;
+                                $fileUrl = null;
+
+                                if ($filePath && $isExternalUrl) {
+                                $fileUrl = $filePath;
+                                $fileExists = true;
+                                } elseif ($filePath && is_string($filePath)) {
+                                $fileExists = \Illuminate\Support\Facades\Storage::disk($disk)
+                                ->exists($filePath);
+
+                                if ($fileExists) {
+                                $fileUrl = \Illuminate\Support\Facades\Storage::disk($disk)
+                                ->url($filePath);
+                                }
+                                }
+
+                                $extension = strtolower(pathinfo((string) $filePath, PATHINFO_EXTENSION));
+
+                                $imageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+
+                                $isImage = in_array($extension, $imageExtensions, true);
+                                $isPdf = $extension === 'pdf';
+                                @endphp
+
+                                @if ($fileExists && $fileUrl)
+
+                                @if ($isImage)
+
+                                {{-- Image Preview --}}
+                                <div class="gg-file-preview">
+
+                                    <a href="{{ $fileUrl }}" target="_blank" rel="noopener noreferrer"
+                                        class="gg-image-link">
+
+                                        <img src="{{ $fileUrl }}" alt="{{ $field['label'] ?? $key }}"
+                                            class="gg-detail-image" loading="lazy">
+
+                                        <span class="gg-image-overlay">
+                                            <i class="fas fa-expand"></i>
+                                            عرض الصورة
+                                        </span>
+
+                                    </a>
+
+                                    <div class="gg-file-name">
+                                        <i class="fas fa-image"></i>
+                                        {{ $fileName }}
+                                    </div>
+
+                                </div>
+
+                                @else
+
+                                {{-- PDF and Other Files --}}
+                                <a href="{{ $fileUrl }}" target="_blank" rel="noopener noreferrer"
+                                    class="gg-detail-file-link">
+
+                                    <span class="gg-file-icon {{ $isPdf ? 'pdf' : 'document' }}">
+                                        <i class="fas {{ $isPdf ? 'fa-file-pdf' : 'fa-file-lines' }}"></i>
+                                    </span>
+
+                                    <span class="gg-file-information">
+                                        <strong>{{ $fileName ?: 'ملف مرفق' }}</strong>
+                                        <small>
+                                            {{ $isPdf ? 'ملف PDF' : 'ملف مرفق' }}
+                                        </small>
+                                    </span>
+
+                                    <span class="gg-file-open">
+                                        <i class="fas fa-arrow-up-right-from-square"></i>
+                                    </span>
+
+                                </a>
+
+                                @endif
+
+                                @else
+
+                                <span class="gg-file-empty">
+                                    <i class="fas fa-paperclip"></i>
+                                    لا يوجد ملف مرفق
+                                </span>
+
+                                @endif
+
+                                @else
+
+                                {{-- Normal Fields --}}
+                                {{ $this->displayValue($selectedRecord, $key) }}
+
+                                @endif
+
                             </div>
+
+
                         </div>
+
+                        @endif
+
                         @endforeach
+
                     </div>
 
                     {{-- Relations --}}
                     @foreach ($relationsCfg as $relName => $relDef)
-                    @if (($relDef['enabled'] ?? true))
+
+                    @if (!empty($relDef['enabled']) && ($relDef['type'] ?? 'hasMany') === 'hasMany')
+
                     @php
-                    $relItems = $v[$relName] ?? [];
-                    $relTitle = $relDef['title'] ?? ($config['sub_section_title'] ?? 'العناصر المرتبطة');
+                    $relItems = $selectedRecord[$relName] ?? [];
+                    $relTitle = $relDef['title'] ?? $relName;
                     @endphp
-                    <div class="gg-relations">
-                        <div class="gg-relations-title">
-                            <i class="{{ $config['sub_section_icon'] ?? 'fas fa-list' }}"></i>
-                            {{ $relTitle }}
-                            <span class="gg-badge">{{ count($relItems) }}</span>
+
+                    <div class="gg-details-relation-section">
+
+                        <div class="gg-details-section-heading">
+
+                            <div>
+                                <span class="gg-details-section-label">
+                                    RELATED RECORDS
+                                </span>
+
+                                <h3>{{ $relTitle }}</h3>
+                            </div>
+
+                            <span class="gg-details-count">
+                                {{ count($relItems) }} عنصر
+                            </span>
+
                         </div>
-                        @if (count($relItems) === 0)
-                        <div style="text-align:center; padding:1rem; color:#94A3B8; font-size:.8rem;">
-                            <i class="fas fa-inbox"
-                                style="display:block; font-size:1.5rem; margin-bottom:.4rem; opacity:.5;"></i>
-                            لا توجد عناصر مرتبطة
+
+                        @if (empty($relItems))
+
+                        <div class="gg-details-empty">
+                            <i class="fas fa-folder-open"></i>
+                            <span>لا توجد عناصر مرتبطة بهذا السجل</span>
                         </div>
+
                         @else
+
                         <div class="gg-rel-list">
+
                             @foreach ($relItems as $relRow)
+
                             @php
-                            $relName_ = $relRow[$relDef['name_field'] ?? 'name']
+                            $relRow = (array) $relRow;
+
+                            $relNameValue = $relRow[$relDef['name_field'] ?? 'name']
                             ?? $relRow['full_name']
                             ?? $relRow['name']
                             ?? '—';
-                            $relPhone = $relRow['phone'] ?? '';
-                            $relStatus = $relRow['status'] ?? 'active';
                             @endphp
-                            <div class="gg-rel-item {{ $relStatus === 'blocked' ? 'blocked' : '' }}">
-                                <div class="gg-rel-avatar {{ $relStatus === 'blocked' ? 'blocked' : '' }}">
-                                    {{ mb_substr($relName_, 0, 1) ?: '?' }}
+
+                            <div class="gg-rel-item">
+
+                                <div class="gg-rel-avatar">
+                                    {{ mb_substr((string) $relNameValue, 0, 1) ?: '?' }}
                                 </div>
+
                                 <div class="gg-rel-info">
-                                    <div class="gg-rel-name">{{ $relName_ }}</div>
-                                    <div class="gg-rel-meta">
-                                        @if ($relPhone)
-                                        <span><i class="fas fa-mobile-screen"></i> {{ $relPhone }}</span>
-                                        @endif
-                                        @if (!empty($relRow['email']))
-                                        <span><i class="fas fa-envelope"></i> {{ $relRow['email'] }}</span>
-                                        @endif
+
+                                    <div class="gg-rel-name">
+                                        {{ $relNameValue }}
                                     </div>
+
+                                    <div class="gg-rel-meta">
+
+                                        @if (!empty($relRow['phone']))
+                                        <span>
+                                            <i class="fas fa-phone"></i>
+                                            {{ $relRow['phone'] }}
+                                        </span>
+                                        @endif
+
+                                        @if (!empty($relRow['email']))
+                                        <span>
+                                            <i class="fas fa-envelope"></i>
+                                            {{ $relRow['email'] }}
+                                        </span>
+                                        @endif
+
+                                    </div>
+
                                 </div>
-                                <span class="gg-pill {{ $relStatus }}">
-                                    {{ $statusLabels[$relStatus] ?? $relStatus }}
-                                </span>
+
+                                <div class="gg-rel-arrow">
+                                    <i class="fas fa-chevron-left"></i>
+                                </div>
+
                             </div>
+
                             @endforeach
+
                         </div>
+
                         @endif
+
                     </div>
+
                     @endif
+
                     @endforeach
+
                 </div>
 
-                <div class="gg-modal-footer">
-                    <button type="button" class="gg-btn gg-btn-secondary" wire:click="closeModal">إغلاق</button>
-                    {{-- الانتقال من نافذة العرض إلى نافذة التعديل --}}
-                    @if (!empty($config['actions']['edit']) && !empty($v[$primaryKey]))
-                    <button type="button" class="gg-btn gg-btn-primary"
-                        wire:click="openEdit({{ (int) $v[$primaryKey] }})" wire:loading.attr="disabled"
-                        wire:target="openEdit">
-                        <i class="fas fa-pen"></i>
-                        تعديل
+                {{-- Footer --}}
+                <div class="gg-details-footer">
+
+                    <span>
+                        <i class="fas fa-shield-halved"></i>
+                        بيانات المؤسسة الحالية
+                    </span>
+
+                    <button type="button" class="gg-details-footer-close" wire:click="selectRecord(null)">
+                        <i class="fas fa-check"></i>
+                        إغلاق التفاصيل
                     </button>
-                    @endif
-                </div>
-            </div>
-        </div>
-        @endif
-        {{-- ===== Edit Modal ===== --}}
-        @if ($editingRecord && $modalType === 'edit')
 
-        <div class="gg-overlay" wire:click.self="closeModal">
+                </div>
+
+            </div>
+
+        </div>
+
+        @endif
+
+
+        {{-- Create / Edit Modal --}}
+        @if ($showRecordModal)
+
+        <div class="gg-overlay" wire:click.self="closeRecordModal">
 
             <div class="gg-modal large">
 
-                {{-- رأس النافذة --}}
                 <div class="gg-modal-header">
 
                     <div class="gg-modal-icon">
-                        <i class="fas fa-pen"></i>
+                        <i class="fas {{ $editingId ? 'fa-pen' : 'fa-plus' }}"></i>
                     </div>
 
                     <div class="gg-modal-title">
-                        <h2>تعديل {{ $entitySingle }}</h2>
+                        <h2>
+                            {{ $editingId ? 'تعديل '.$entitySingle : 'إضافة '.$entitySingle }}
+                        </h2>
+
                         <p>
-                            {{ $editingRecord[$nameField] ?? 'تعديل بيانات السجل' }}
+                            {{ $editingId ? 'تحديث بيانات السجل' : 'إدخال بيانات جديدة' }}
                         </p>
                     </div>
 
-                    <button type="button" class="gg-modal-close" wire:click="closeModal">
+                    <button type="button" class="gg-modal-close" wire:click="closeRecordModal">
                         <i class="fas fa-xmark"></i>
                     </button>
 
                 </div>
 
-                {{-- نموذج التعديل --}}
-                <form wire:submit.prevent="saveEdit">
+                <form wire:submit.prevent="saveRecord">
 
                     <div class="gg-modal-body">
 
@@ -1523,16 +2518,7 @@
                             $key = $field['key'] ?? null;
                             $type = $field['type'] ?? 'text';
 
-                            if (!$key || !array_key_exists($key, $editingData)) {
-                            continue;
-                            }
-
-                            if (
-                            ($field['virtual'] ?? false) ||
-                            ($field['readonly'] ?? false)
-                            ) {
-                            continue;
-                            }
+                            $options = $this->fieldOptions($field);
 
                             $inputType = in_array($type, [
                             'text',
@@ -1541,84 +2527,141 @@
                             'date',
                             'tel',
                             'url',
+                            'time',
+                            'datetime-local',
+                            'password'
                             ], true) ? $type : 'text';
 
-                            $options = $field['options'] ?? [];
-
-                            if ($key === 'status' && empty($options)) {
-                            $options = [
-                            ['value' => 'active', 'label' => 'نشط'],
-                            ['value' => 'inactive', 'label' => 'غير نشط'],
-                            ['value' => 'blocked', 'label' => 'محظور'],
-                            ];
-                            }
+                            $uploadConfig = $field['upload'] ?? [];
+                            $currentFile = $editingId
+                            ? ($editingRecord[$key] ?? null)
+                            : null;
                             @endphp
+
+                            @if (
+                            $key &&
+                            array_key_exists($key, $form) &&
+                            empty($field['virtual']) &&
+                            empty($field['readonly']) &&
+                            !$this->isTenantManagedField($key)
+                            )
 
                             <div class="gg-detail-item">
 
                                 <label class="gg-detail-item-label">
+
                                     <i class="{{ $field['icon'] ?? 'fas fa-pen' }}"></i>
+
                                     {{ $field['label'] ?? $key }}
+
                                     @if (!empty($field['required']))
                                     <span style="color:#DC2626">*</span>
                                     @endif
+
                                 </label>
 
                                 @if ($type === 'textarea')
 
-                                <textarea class="gg-input" style="height:auto; min-height:90px; resize:vertical;"
-                                    wire:model="editingData.{{ $key }}"
+                                <textarea class="gg-input" style="height:auto;min-height:90px;resize:vertical;"
+                                    wire:model="form.{{ $key }}"
                                     placeholder="أدخل {{ $field['label'] ?? $key }}"></textarea>
 
-                                @elseif ($type === 'select' || $key === 'status')
+                                @elseif ($type === 'select')
 
-                                <select class="gg-select" wire:model="creatingData.{{ $key }}">
+                                <select class="gg-select" wire:model="form.{{ $key }}">
 
                                     <option value="">اختر...</option>
 
-                                    {{-- قائمة الملاك --}}
-                                    @if (($field['options_source'] ?? null) === 'owner_id')
-
-                                    @foreach (($ownerOptions ?? []) as $option)
-                                    <option value="{{ $option['value'] }}">
-                                        {{ $option['label'] }}
-                                    </option>
-                                    @endforeach
-
-                                    {{-- الخيارات العادية من الإعدادات --}}
-                                    @else
-
                                     @foreach ($options as $option)
-                                    <option value="{{ $option['value'] }}">
-                                        {{ $option['label'] }}
-                                    </option>
-                                    @endforeach
 
-                                    @endif
+                                    @php
+                                    $optionValue = $option['value'] ?? $option['id'] ?? '';
+                                    $optionLabel = $option['label'] ?? $option['name'] ?? '';
+                                    @endphp
+
+                                    <option value="{{ $optionValue }}">
+                                        {{ $optionLabel }}
+                                    </option>
+
+                                    @endforeach
 
                                 </select>
 
                                 @elseif ($type === 'checkbox')
 
-                                <label style="display:flex; align-items:center; gap:8px;">
-                                    <input type="checkbox" wire:model="editingData.{{ $key }}">
+                                <label style="display:flex;align-items:center;gap:8px;">
+
+                                    <input type="checkbox" wire:model="form.{{ $key }}">
+
                                     {{ $field['label'] ?? $key }}
+
                                 </label>
 
-                                @else
+                                @elseif ($type === 'file')
 
-                                <input type="{{ $inputType }}" class="gg-input" wire:model="editingData.{{ $key }}"
-                                    placeholder="أدخل {{ $field['label'] ?? $key }}">
+                                @if ($currentFile)
+
+                                <div class="gg-current-file"
+                                    style="margin-bottom:12px;padding:12px;border:1px solid #E2E8F0;border-radius:10px;">
+
+                                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+
+                                        <i class="fas fa-paperclip"></i>
+
+                                        <span>الملف الحالي</span>
+
+                                    </div>
+
+                                    <small style="display:block;color:#64748B;word-break:break-all;">
+                                        {{ is_array($currentFile)
+                                        ? ($currentFile['name'] ?? $currentFile['path'] ?? 'ملف مرفق')
+                                        : basename($currentFile) }}
+                                    </small>
+
+                                </div>
 
                                 @endif
 
-                                @error('editingData.' . $key)
-                                <small style="color:#DC2626; display:block; margin-top:5px;">
+                                <input type="file" class="gg-input" wire:model="mainUploads.{{ $key }}" accept="{{ !empty($uploadConfig['mimes'])
+                                                ? '.' . implode(',.', $uploadConfig['mimes'])
+                                                : '' }}">
+
+                                <small style="display:block;color:#64748B;margin-top:6px;">
+                                    {{ $editingId
+                                    ? 'اختر ملفاً جديداً لاستبدال الملف الحالي، أو اترك الحقل فارغاً للاحتفاظ به.'
+                                    : 'اختر الملف المراد رفعه.' }}
+                                </small>
+
+                                <div wire:loading wire:target="mainUploads.{{ $key }}"
+                                    style="color:#0284C7;margin-top:6px;">
+                                    <i class="fas fa-spinner fa-spin"></i>
+                                    جارٍ تحميل الملف...
+                                </div>
+
+                                @error('mainUploads.'.$key)
+                                <small style="color:#DC2626;display:block;margin-top:5px;">
                                     {{ $message }}
                                 </small>
                                 @enderror
 
+                                @else
+
+                                <input type="{{ $inputType }}" class="gg-input" wire:model="form.{{ $key }}"
+                                    placeholder="أدخل {{ $field['label'] ?? $key }}">
+
+                                @endif
+
+                                @error('form.'.$key)
+
+                                <small style="color:#DC2626;display:block;margin-top:5px;">
+                                    {{ $message }}
+                                </small>
+
+                                @enderror
+
                             </div>
+
+                            @endif
 
                             @endforeach
 
@@ -1626,180 +2669,21 @@
 
                     </div>
 
-                    {{-- أزرار الحفظ --}}
                     <div class="gg-modal-footer">
 
-                        <button type="button" class="gg-btn gg-btn-secondary" wire:click="closeModal">
+                        <button type="button" class="gg-btn gg-btn-secondary" wire:click="closeRecordModal">
                             إلغاء
                         </button>
 
                         <button type="submit" class="gg-btn gg-btn-primary" wire:loading.attr="disabled"
-                            wire:target="saveEdit">
-                            <span wire:loading.remove wire:target="saveEdit">
+                            wire:target="saveRecord">
+
+                            <span wire:loading.remove wire:target="saveRecord">
                                 <i class="fas fa-save"></i>
-                                حفظ التعديلات
+                                {{ $editingId ? 'حفظ التعديلات' : 'حفظ البيانات' }}
                             </span>
 
-                            <span wire:loading wire:target="saveEdit">
-                                <i class="fas fa-spinner fa-spin"></i>
-                                جارٍ الحفظ...
-                            </span>
-                        </button>
-
-                    </div>
-
-                </form>
-
-            </div>
-
-        </div>
-
-        @endif
-
-        @if ($modalType === 'create')
-
-        <div class="gg-overlay" wire:click.self="closeModal">
-
-            <div class="gg-modal large">
-
-                {{-- رأس النافذة --}}
-                <div class="gg-modal-header">
-
-                    <div class="gg-modal-icon">
-                        <i class="fas fa-plus"></i>
-                    </div>
-
-                    <div class="gg-modal-title">
-                        <h2>إضافة {{ $entitySingle }}</h2>
-                        <p>
-                            إدخال بيانات {{ $entitySingle }}
-                        </p>
-                    </div>
-
-                    <button type="button" class="gg-modal-close" wire:click="closeModal">
-                        <i class="fas fa-xmark"></i>
-                    </button>
-
-                </div>
-
-                {{-- نموذج الإضافة --}}
-                <form wire:submit.prevent="saveCreate">
-
-                    <div class="gg-modal-body">
-
-                        <div class="gg-details-grid">
-
-                            @foreach (($config['main_fields'] ?? []) as $field)
-
-                            @php
-                            $key = $field['key'] ?? null;
-                            $type = $field['type'] ?? 'text';
-
-                            if (!$key || !array_key_exists($key, $creatingData)) {
-                            continue;
-                            }
-
-                            if (
-                            ($field['virtual'] ?? false) ||
-                            ($field['readonly'] ?? false)
-                            ) {
-                            continue;
-                            }
-
-                            $inputType = in_array($type, [
-                            'text',
-                            'email',
-                            'number',
-                            'date',
-                            'tel',
-                            'url',
-                            ], true) ? $type : 'text';
-
-                            $options = $field['options'] ?? [];
-
-                            if ($key === 'status' && empty($options)) {
-                            $options = [
-                            ['value' => 'active', 'label' => 'نشط'],
-                            ['value' => 'inactive', 'label' => 'غير نشط'],
-                            ['value' => 'blocked', 'label' => 'محظور'],
-                            ];
-                            }
-                            @endphp
-
-                            <div class="gg-detail-item">
-
-                                <label class="gg-detail-item-label">
-                                    <i class="{{ $field['icon'] ?? 'fas fa-pen' }}"></i>
-                                    {{ $field['label'] ?? $key }}
-
-                                    @if (!empty($field['required']))
-                                    <span style="color:#DC2626">*</span>
-                                    @endif
-                                </label>
-
-                                @if ($type === 'textarea')
-
-                                <textarea class="gg-input" style="height:auto; min-height:90px; resize:vertical;"
-                                    wire:model="creatingData.{{ $key }}"
-                                    placeholder="أدخل {{ $field['label'] ?? $key }}">
-                            </textarea>
-
-                                @elseif ($type === 'select' || $key === 'status')
-
-                                <select class="gg-select" wire:model="creatingData.{{ $key }}">
-                                    <option value="">اختر...</option>
-
-                                    @foreach ($options as $option)
-                                    <option value="{{ $option['value'] }}">
-                                        {{ $option['label'] }}
-                                    </option>
-                                    @endforeach
-                                </select>
-
-                                @elseif ($type === 'checkbox')
-
-                                <label style="display:flex; align-items:center; gap:8px;">
-                                    <input type="checkbox" wire:model="creatingData.{{ $key }}">
-                                    {{ $field['label'] ?? $key }}
-                                </label>
-
-                                @else
-
-                                <input type="{{ $inputType }}" class="gg-input" wire:model="creatingData.{{ $key }}"
-                                    placeholder="أدخل {{ $field['label'] ?? $key }}">
-
-                                @endif
-
-                                @error('creatingData.' . $key)
-                                <small style="color:#DC2626; display:block; margin-top:5px;">
-                                    {{ $message }}
-                                </small>
-                                @enderror
-
-                            </div>
-
-                            @endforeach
-
-                        </div>
-
-                    </div>
-
-                    {{-- أزرار الحفظ --}}
-                    <div class="gg-modal-footer">
-
-                        <button type="button" class="gg-btn gg-btn-secondary" wire:click="closeModal">
-                            إلغاء
-                        </button>
-
-                        <button type="submit" class="gg-btn gg-btn-primary" wire:loading.attr="disabled"
-                            wire:target="saveCreate">
-
-                            <span wire:loading.remove wire:target="saveCreate">
-                                <i class="fas fa-save"></i>
-                                حفظ البيانات
-                            </span>
-
-                            <span wire:loading wire:target="saveCreate">
+                            <span wire:loading wire:target="saveRecord">
                                 <i class="fas fa-spinner fa-spin"></i>
                                 جارٍ الحفظ...
                             </span>
@@ -1816,84 +2700,102 @@
 
         @endif
 
-        {{-- ===== Delete Modal ===== --}}
-        @if ($deletingRecord && $modalType === 'delete')
-        <div class="gg-overlay" wire:click.self="closeModal">
+
+        {{-- Delete Modal --}}
+        @if ($showDeleteModal && $pendingDeleteId)
+
+        <div class="gg-overlay" wire:click.self="$set('showDeleteModal', false)">
+
             <div class="gg-modal small">
+
                 <div class="gg-modal-header">
-                    <div class="gg-modal-icon" style="background:linear-gradient(135deg,#DC2626,#EF4444); color:#fff;">
+
+                    <div class="gg-modal-icon" style="background:linear-gradient(135deg,#DC2626,#EF4444);color:#fff;">
+
                         <i class="fas fa-trash"></i>
+
                     </div>
+
                     <div class="gg-modal-title">
+
                         <h2>تأكيد الحذف</h2>
+
                         <p>لا يمكن التراجع عن هذه العملية</p>
+
                     </div>
-                    <button type="button" class="gg-modal-close" wire:click="closeModal">
+
+                    <button type="button" class="gg-modal-close" wire:click="$set('showDeleteModal', false)">
+
                         <i class="fas fa-xmark"></i>
+
                     </button>
+
                 </div>
+
                 <div class="gg-modal-body">
+
                     <div class="gg-confirm">
+
                         <div class="gg-confirm-icon danger">
                             <i class="fas fa-triangle-exclamation"></i>
                         </div>
+
                         <h3>هل أنت متأكد؟</h3>
-                        <p>سيتم حذف <strong>{{ $deletingRecord[$nameField] ?? 'السجل' }}</strong> نهائياً.</p>
-                    </div>
-                </div>
-                <div class="gg-modal-footer">
-                    <button type="button" class="gg-btn gg-btn-secondary" wire:click="closeModal">إلغاء</button>
-                    <button type="button" class="gg-btn gg-btn-danger"
-                        wire:click="deleteRecord({{ $deletingRecord['id'] }})">
-                        <i class="fas fa-trash"></i> نعم، احذف
-                    </button>
-                </div>
-            </div>
-        </div>
-        @endif
 
-        {{-- ===== Toggle Modal ===== --}}
-        @if ($togglingId && $modalType === 'toggle')
-        <div class="gg-overlay" wire:click.self="closeModal">
-            <div class="gg-modal small">
-                <div class="gg-modal-header">
-                    <div class="gg-modal-icon" style="background:linear-gradient(135deg,#D97706,#F59E0B); color:#fff;">
-                        <i class="fas fa-ban"></i>
+                        <p>
+                            سيتم حذف هذا السجل وفق إعدادات الحذف الخاصة بالكيان.
+                        </p>
+
                     </div>
-                    <div class="gg-modal-title">
-                        <h2>تغيير الحالة</h2>
-                        <p>هل تريد تغيير حالة هذا السجل؟</p>
-                    </div>
-                    <button type="button" class="gg-modal-close" wire:click="closeModal">
-                        <i class="fas fa-xmark"></i>
-                    </button>
+
                 </div>
-                <div class="gg-modal-body">
-                    <div class="gg-confirm">
-                        <div class="gg-confirm-icon warning">
-                            <i class="fas fa-ban"></i>
-                        </div>
-                        <h3>سيتم تغيير الحالة</h3>
-                        <p>يمكنك التراجع عن هذا الإجراء لاحقاً.</p>
-                    </div>
-                </div>
+
                 <div class="gg-modal-footer">
-                    <button type="button" class="gg-btn gg-btn-secondary" wire:click="closeModal">إلغاء</button>
-                    <button type="button" class="gg-btn gg-btn-warning" wire:click="toggleStatus({{ $togglingId }})">
-                        <i class="fas fa-ban"></i> تأكيد
+
+                    <button type="button" class="gg-btn gg-btn-secondary" wire:click="$set('showDeleteModal', false)">
+
+                        إلغاء
+
                     </button>
+
+                    <button type="button" class="gg-btn gg-btn-danger" wire:click="deleteRecord"
+                        wire:loading.attr="disabled">
+
+                        <i class="fas fa-trash"></i>
+
+                        نعم، احذف
+
+                    </button>
+
                 </div>
+
             </div>
+
         </div>
+
         @endif
 
     </div>
 
-    {{-- ===== Toast + Livewire events ===== --}}
-    <div class="gg-toast" id="ggToast">
-        <i class="fas fa-circle-check"></i>
-        <span id="ggToastMsg"></span>
+    {{-- Toast --}}
+    @if ($toastMessage)
+
+    <div class="gg-toast {{ $toastType }} show" wire:key="grid-toast-{{ $componentId }}">
+
+        <i class="fas {{ $toastType === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation' }}"></i>
+
+        <span>{{ $toastMessage }}</span>
+
+        <button type="button" wire:click="dismissToast"
+            style="background:none;border:0;color:inherit;margin-right:10px;">
+
+            <i class="fas fa-xmark"></i>
+
+        </button>
+
     </div>
+
+    @endif
 
     <script>
         document.addEventListener('livewire:init', () => {

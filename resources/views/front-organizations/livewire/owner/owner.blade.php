@@ -1,5 +1,7 @@
+
 <div>
     @livewire('front-organizations.shared.universal-form', [
-        'entityKey' => 'owners'
+        'entityKey' => 'owners',
+        'viewName' => 'universal-form',
     ])
 </div>

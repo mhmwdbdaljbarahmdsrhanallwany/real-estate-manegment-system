@@ -364,27 +364,27 @@
           </a>
           <ul class="nav nav-treeview">
             <li class="nav-item">
-              <a href="{{ route('organizations.tenants.Contracs-all',['subdomain' => request()->route('subdomain')]) }}" class="nav-link">
+              <a wir:navgate href="{{ route('organizations.contracts.Contracs-all',['subdomain' => request()->route('subdomain')]) }}" class="nav-link">
                 <i class="far fa-circle nav-icon"></i>
                 <p>جميع العقود</p>
               </a>
             </li>
             <li class="nav-item">
-              <a href="{{ route('organizations.tenants.ContractsCreate',['subdomain' => request()->route('subdomain')]) }}"" class="nav-link">
+              <a wir:navgate href="{{ route('organizations.contracts.ContractsCreate',['subdomain' => request()->route('subdomain')]) }}" class="nav-link">
                 <i class="far fa-circle nav-icon"></i>
                 <p>إنشاء عقد جديد</p>
                 <span class="badge badge-success right">+ جديد</span>
               </a>
             </li>
             <li class="nav-item">
-              <a href="contracts-active.html" class="nav-link">
+              <a wire:navigate href="{{ route('organizations.contracts.Contracts-active',['subdomain' => request()->route('subdomain')]) }}" class="nav-link">
                 <i class="far fa-circle nav-icon"></i>
                 <p>العقود النشطة</p>
                 <span class="badge badge-success right">18</span>
               </a>
             </li>
             <li class="nav-item">
-              <a href="contracts-expiring.html" class="nav-link">
+              <a wire:navigate href="{{ route('organizations.contracts.ContracsExpiring',['subdomain' => request()->route('subdomain')]) }}" class="nav-link">
                 <i class="far fa-circle nav-icon"></i>
                 <p>عقود على وشك الانتهاء</p>
                 <span class="badge badge-warning right">4</span>

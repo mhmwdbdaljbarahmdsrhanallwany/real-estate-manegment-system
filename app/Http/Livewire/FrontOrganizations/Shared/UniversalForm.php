@@ -18,6 +18,7 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 use Throwable;
+use Illuminate\Support\Facades\Log;
 
 /**
  * UniversalForm - محرك CRUD ديناميكي للمؤسسات.
@@ -27,6 +28,8 @@ class UniversalForm extends Component
 {
     use WithFileUploads;
     use WithPagination;
+
+    public string $viewName = 'universal-form';
 
     #[Locked]
     public string $entityKey = 'owners';
@@ -64,11 +67,24 @@ class UniversalForm extends Component
     public ?array $viewingChild = null;
     public ?string $toastMessage = null;
     public string $toastType = 'success';
-
+    public string $recordScope = 'all';
     // تهيئة المكوّن وتحميل إعدادات الكيان وتحديد المؤسسة والسجل الأول.
-    public function mount(string $entityKey = 'owners'): void
-    {
+    public function mount(
+        string $entityKey = 'owners',
+        string $viewName = 'universal-form'
+    ): void {
+
         $this->entityKey = $entityKey;
+
+        $allowedViews = [
+            'universal-form',
+            'generic-grid',
+        ];
+
+        $this->viewName = in_array($viewName, $allowedViews, true)
+            ? $viewName
+            : 'universal-form';
+
         $this->config = $this->loadEntityConfig($entityKey);
         $this->organizationId = $this->resolveOrganizationId();
         $this->assertTenantSchema($this->config['table'], $this->tenantConfig());
@@ -77,13 +93,27 @@ class UniversalForm extends Component
 
         foreach (($this->config['filters'] ?? []) as $filter) {
             $key = $filter['key'] ?? null;
+
             if ($key) {
                 $this->filters[$key] = $filter['default'] ?? 'all';
             }
         }
 
-        $first = $this->entityQuery()->orderByDesc($this->config['primary_key'])->first();
-        $this->selectedId = $first ? (int) $first->{$this->config['primary_key']} : null;
+        // تحديد السجل الأول للقالب القديم فقط.
+        if ($this->viewName === 'universal-form') {
+
+            $first = $this->entityQuery()
+                ->orderByDesc($this->config['primary_key'])
+                ->first();
+
+            $this->selectedId = $first
+                ? (int) $first->{$this->config['primary_key']}
+                : null;
+        } else {
+
+            // generic-grid: لا تعرض أي تفاصيل تلقائياً.
+            $this->selectedId = null;
+        }
     }
 
     /* ============================================================
@@ -473,6 +503,103 @@ class UniversalForm extends Component
         return $record;
     }
 
+
+    /**
+     * تطبيق نطاق العرض المحدد في إعدادات الكيان.
+     */
+
+    protected function applyConfiguredScope($query): void
+    {
+        $scopes = $this->config['list_scopes'] ?? [];
+
+        // النطاق الافتراضي all لا يحتاج إلى تعريف في إعدادات الكيان.
+        if ($this->recordScope === 'all' && !isset($scopes['all'])) {
+            return;
+        }
+
+        $scope = $scopes[$this->recordScope] ?? null;
+
+        // رفض أي نطاق غير معرف.
+        if ($scope === null) {
+            throw new \InvalidArgumentException(
+                "نطاق العرض [{$this->recordScope}] غير معرف للكيان [{$this->entityKey}]."
+            );
+        }
+
+        $table = $this->config['table'];
+
+        // تطبيق شروط المقارنة.
+        foreach (($scope['where'] ?? []) as $condition) {
+            $column = $condition['column'] ?? null;
+            $operator = $condition['operator'] ?? '=';
+            $value = $condition['value'] ?? null;
+
+            if (!$column) {
+                continue;
+            }
+
+            $this->assertSafeIdentifier($column);
+
+            if (!Schema::hasColumn($table, $column)) {
+                throw new AuthorizationException(
+                    "عمود النطاق [{$column}] غير موجود في جدول [{$table}]."
+                );
+            }
+
+            $allowedOperators = ['=', '!=', '>', '>=', '<', '<='];
+
+            if (!in_array($operator, $allowedOperators, true)) {
+                throw new AuthorizationException(
+                    "معامل المقارنة [{$operator}] غير مسموح."
+                );
+            }
+
+            $query->where(
+                $table . '.' . $column,
+                $operator,
+                $value
+            );
+        }
+
+        // تطبيق نطاق التاريخ.
+        $dateRange = $scope['date_range'] ?? null;
+
+        if ($dateRange) {
+            $column = $dateRange['column'] ?? null;
+
+            if (!$column) {
+                throw new \InvalidArgumentException(
+                    'يجب تحديد عمود التاريخ في نطاق العرض.'
+                );
+            }
+
+            $this->assertSafeIdentifier($column);
+
+            if (!Schema::hasColumn($table, $column)) {
+                throw new AuthorizationException(
+                    "عمود التاريخ [{$column}] غير موجود في جدول [{$table}]."
+                );
+            }
+
+            if (isset($dateRange['from'])) {
+                $from = $dateRange['from'] === 'today'
+                    ? today()->toDateString()
+                    : \Carbon\Carbon::parse($dateRange['from'])->toDateString();
+
+                $query->whereDate($table . '.' . $column, '>=', $from);
+            }
+
+            if (isset($dateRange['to'])) {
+                $to = in_array($dateRange['to'], ['today'], true)
+                    ? today()->toDateString()
+                    : \Carbon\Carbon::parse($dateRange['to'])->toDateString();
+
+                $query->whereDate($table . '.' . $column, '<=', $to);
+            }
+        }
+    }
+
+
     /* ============================================================
      | البحث والفلاتر والبيانات المعروضة
      * ============================================================ */
@@ -482,6 +609,7 @@ class UniversalForm extends Component
     {
         $table = $this->config['table'];
         $query = $this->entityQuery();
+        $this->applyConfiguredScope($query);
 
         $term = trim($this->search);
 
@@ -499,20 +627,95 @@ class UniversalForm extends Component
             });
         }
 
+
         foreach (($this->config['filters'] ?? []) as $filter) {
             $key = $filter['key'] ?? null;
 
-            if (!$key || !array_key_exists($key, $this->filters)) {
+            if (!$key) {
+                continue;
+            }
+
+            $type = $filter['type'] ?? 'select';
+
+            /*
+            |--------------------------------------------------------------------------
+            | فلترة الفترة الزمنية: من تاريخ إلى تاريخ
+            |--------------------------------------------------------------------------
+            | from_key: مفتاح تاريخ البداية داخل filters.
+            | to_key:   مفتاح تاريخ النهاية داخل filters.
+            | column:   عمود التاريخ الفعلي في قاعدة البيانات.
+            */
+
+            if ($type === 'date_range') {
+                $column = $filter['column'] ?? $key;
+
+                $this->assertSafeIdentifier($column);
+
+                if (!Schema::hasColumn($table, $column)) {
+                    continue;
+                }
+
+                $fromKey = $filter['from_key'] ?? ($key . '_from');
+                $toKey   = $filter['to_key'] ?? ($key . '_to');
+
+                $fromValue = $this->filters[$fromKey] ?? null;
+                $toValue   = $this->filters[$toKey] ?? null;
+
+                // التحقق من صحة تاريخ البداية قبل تطبيقه.
+                if (
+                    !empty($fromValue) &&
+                    preg_match('/^\d{4}-\d{2}-\d{2}$/', $fromValue) &&
+                    checkdate(
+                        (int) substr($fromValue, 5, 2),
+                        (int) substr($fromValue, 8, 2),
+                        (int) substr($fromValue, 0, 4)
+                    )
+                ) {
+                    $query->whereDate(
+                        $table . '.' . $column,
+                        '>=',
+                        $fromValue
+                    );
+                }
+
+                // التحقق من صحة تاريخ النهاية قبل تطبيقه.
+                if (
+                    !empty($toValue) &&
+                    preg_match('/^\d{4}-\d{2}-\d{2}$/', $toValue) &&
+                    checkdate(
+                        (int) substr($toValue, 5, 2),
+                        (int) substr($toValue, 8, 2),
+                        (int) substr($toValue, 0, 4)
+                    )
+                ) {
+                    $query->whereDate(
+                        $table . '.' . $column,
+                        '<=',
+                        $toValue
+                    );
+                }
+
+                continue;
+            }
+
+            // الفلاتر التي تعتمد على قيمة واحدة.
+            if (!array_key_exists($key, $this->filters)) {
                 continue;
             }
 
             $value = $this->filters[$key];
-            $type = $filter['type'] ?? 'select';
 
-            if ($value === null || $value === '' || $value === 'all' || $type === 'sort' || $type === 'search') {
+            if (
+                $value === null ||
+                $value === '' ||
+                $value === 'all' ||
+                $type === 'sort' ||
+                $type === 'search'
+            ) {
                 continue;
             }
 
+            // فلترة التاريخ الواحد مع المحافظة على السلوك السابق.
             if ($type === 'date') {
                 $column = $filter['column'] ?? $key;
                 $this->assertSafeIdentifier($column);
@@ -532,11 +735,16 @@ class UniversalForm extends Component
                 continue;
             }
 
+            // فلترة العلاقات التابعة.
             if ($type === 'relation_exists') {
                 $relationKey = $filter['relation'] ?? null;
                 $relation = $relationKey ? ($this->config['relations'][$relationKey] ?? null) : null;
 
-                if (!$relation || empty($relation['enabled']) || ($relation['type'] ?? 'hasMany') !== 'hasMany') {
+                if (
+                    !$relation ||
+                    empty($relation['enabled']) ||
+                    ($relation['type'] ?? 'hasMany') !== 'hasMany'
+                ) {
                     continue;
                 }
 
@@ -568,6 +776,7 @@ class UniversalForm extends Component
                 continue;
             }
 
+            // فلترة النصوص.
             if ($type === 'text') {
                 $column = $filter['column'] ?? $key;
                 $this->assertSafeIdentifier($column);
@@ -579,9 +788,11 @@ class UniversalForm extends Component
                 continue;
             }
 
-            if ($type === 'select') {
-                $status = $this->config['status'] ?? [];
-                $column = $filter['column'] ?? ($key === 'status' ? ($status['column'] ?? $key) : $key);
+            // فلترة جهة ملكية المبنى اعتماداً على owner_id.
+            if ($key === 'ownership_type') {
+
+                // عمود المالك الحقيقي في جدول buildings.
+                $column = $filter['column'] ?? 'owner_id';
 
                 $this->assertSafeIdentifier($column);
 
@@ -589,23 +800,64 @@ class UniversalForm extends Component
                     continue;
                 }
 
-                if ($key === 'status' && ($status['column'] ?? null) === $column && !empty($status['boolean_map'])) {
+                // المباني المملوكة للمؤسسة مباشرة.
+                if ($value === 'organization') {
+                    $query->whereNull($table . '.' . $column);
+                }
+
+                // المباني المملوكة لأحد ملاك المؤسسة.
+                elseif ($value === 'owner') {
+                    $query->whereNotNull($table . '.' . $column);
+                }
+
+                continue;
+            }
+
+
+            // فلترة القوائم المنسدلة.
+            if ($type === 'select') {
+                $status = $this->config['status'] ?? [];
+
+                $column = $filter['column'] ?? (
+                    $key === 'status'
+                    ? ($status['column'] ?? $key)
+                    : $key
+                );
+
+                $this->assertSafeIdentifier($column);
+
+                if (!Schema::hasColumn($table, $column)) {
+                    continue;
+                }
+
+                if (
+                    $key === 'status' &&
+                    ($status['column'] ?? null) === $column &&
+                    !empty($status['boolean_map'])
+                ) {
                     $dbValue = array_search($value, $status['boolean_map'], true);
 
                     if ($dbValue !== false) {
-                        $query->where($table . '.' . $column, filter_var($dbValue, FILTER_VALIDATE_BOOLEAN));
+                        $query->where(
+                            $table . '.' . $column,
+                            filter_var($dbValue, FILTER_VALIDATE_BOOLEAN)
+                        );
                     } elseif (in_array((string) $value, ['0', '1'], true)) {
                         $query->where($table . '.' . $column, (int) $value);
                     } else {
                         $query->whereRaw('1 = 0');
                     }
-                } elseif (in_array($value, ['1', '0'], true) && in_array($column, ['is_active', 'is_blacklisted'], true)) {
+                } elseif (
+                    in_array($value, ['1', '0'], true) &&
+                    in_array($column, ['is_active', 'is_blacklisted'], true)
+                ) {
                     $query->where($table . '.' . $column, (int) $value);
                 } else {
                     $query->where($table . '.' . $column, $value);
                 }
             }
         }
+
 
         $sort = $this->filters['sort'] ?? 'newest';
         $pk = $this->config['primary_key'];
@@ -723,6 +975,7 @@ class UniversalForm extends Component
      * يدعم عزل المؤسسة والقوائم التابعة والفلاتر والحذف المنطقي.
      */
     public function getLookupsProperty(): array
+
     {
         // مصفوفة ستحتوي على جميع القوائم بعد تحميلها.
         $result = [];
@@ -1183,26 +1436,66 @@ class UniversalForm extends Component
     }
 
     // تحديد السجل النشط في الواجهة والتحقق من صلاحيته ضمن المؤسسة الحالية.
-    public function selectRecord(int $id): void
+    public function selectRecord(?int $id): void
     {
+        if ($id === null) {
+            $this->selectedId = null;
+            $this->resetValidation();
+            return;
+        }
+
         $this->findScopedRecord($id);
+
         $this->selectedId = $id;
+
         $this->resetValidation();
     }
 
+
     // إعادة قيم جميع الفلاتر والبحث إلى إعداداتها الافتراضية.
+
     public function clearFilters(): void
     {
+        // مسح نص البحث.
         $this->search = '';
 
+        // المرور على جميع الفلاتر المعرفة في ملف الإعدادات.
         foreach (($this->config['filters'] ?? []) as $filter) {
-            if (!empty($filter['key'])) {
-                $this->filters[$filter['key']] = $filter['default'] ?? 'all';
+
+            $key = $filter['key'] ?? null;
+
+            if (!$key) {
+                continue;
             }
+
+            $type = $filter['type'] ?? 'select';
+
+            // معالجة فلتر الفترة الزمنية (من تاريخ إلى تاريخ).
+            if ($type === 'date_range') {
+
+                $fromKey = $filter['from_key'] ?? ($key . '_from');
+                $toKey   = $filter['to_key'] ?? ($key . '_to');
+
+                // مسح تاريخ البداية.
+                $this->filters[$fromKey] = '';
+
+                // مسح تاريخ النهاية.
+                $this->filters[$toKey] = '';
+
+                continue;
+            }
+
+            // مسح الفلاتر العادية وإعادتها إلى قيمها الافتراضية.
+            $this->filters[$key] = $filter['default'] ?? 'all';
         }
 
+        // إعادة ترتيب النتائج إلى الأحدث.
+        $this->filters['sort'] = 'newest';
+
+        // العودة إلى الصفحة الأولى.
         $this->resetPage();
     }
+
 
     // إعادة صفحة النتائج الأولى عند تغيير نص البحث.
     public function updatedSearch(): void
@@ -1287,291 +1580,288 @@ class UniversalForm extends Component
     }
 
     // إنشاء سجل جديد بناءً على سجل سابق وفق إعدادات التجديد الخاصة بالكيان.
-public function renewRecord(int $id): void
-{
-    try {
-        $renewal = $this->config['renewal'] ?? [];
+    public function renewRecord(int $id): void
+    {
+        try {
+            $renewal = $this->config['renewal'] ?? [];
 
-        if (empty($renewal['enabled'])) {
-            throw new \RuntimeException('عملية التجديد غير مفعّلة لهذا الكيان.');
+            if (empty($renewal['enabled'])) {
+                throw new \RuntimeException('عملية التجديد غير مفعّلة لهذا الكيان.');
+            }
+
+            $pk = $this->config['primary_key'];
+            $record = (array) $this->findScopedRecord($id);
+
+            // التأكد من وجود السجل السابق.
+            if (empty($record[$pk])) {
+                throw new \RuntimeException('السجل المطلوب تجديده غير موجود.');
+            }
+
+            // تجهيز نموذج إنشاء سجل جديد.
+            $this->openRecordModal();
+
+            $fields = $this->config['main_fields'] ?? [];
+
+            // تحديد الحقول المسموح بنسخها.
+            $copyFields = $renewal['copy_fields'] ?? [];
+
+            foreach ($fields as $field) {
+                $key = $field['key'] ?? null;
+
+                if (!$key || !in_array($key, $copyFields, true)) {
+                    continue;
+                }
+
+                // عدم نسخ الملفات المرفوعة.
+                if (($field['type'] ?? '') === 'file') {
+                    continue;
+                }
+
+                if (array_key_exists($key, $record)) {
+                    $this->form[$key] = $record[$key];
+                }
+            }
+
+            // تطبيق القيم الافتراضية للحقول.
+            foreach (($renewal['reset_fields'] ?? []) as $key => $value) {
+                $this->form[$key] = $value === 'auto_generate'
+                    ? ''
+                    : $value;
+            }
+
+            // ربط السجل الجديد بالسجل السابق.
+            $sourceKey = $renewal['source_key'] ?? null;
+
+            if ($sourceKey) {
+                $this->form[$sourceKey] = $id;
+            }
+
+            // تطبيق قواعد التواريخ.
+            foreach (($renewal['date_rules'] ?? []) as $key => $rule) {
+                if (array_key_exists('value', $rule)) {
+                    $this->form[$key] = $rule['value'];
+                    continue;
+                }
+
+                $source = $rule['source'] ?? null;
+                $operation = $rule['operation'] ?? null;
+
+                if (!$source || !isset($record[$source])) {
+                    continue;
+                }
+
+                if ($operation === 'add_days') {
+                    $this->form[$key] = \Carbon\Carbon::parse($record[$source])
+                        ->addDays((int) ($rule['value'] ?? 0))
+                        ->toDateString();
+                }
+            }
+
+            // حساب قيمة العداد وفق الإعدادات.
+            $counter = $renewal['counter'] ?? [];
+            $counterField = $counter['field'] ?? null;
+
+            if ($counterField && ($counter['operation'] ?? null) === 'increment') {
+                $this->form[$counterField] =
+                    (int) ($record[$counterField] ?? 0) + 1;
+            }
+
+            // التأكد من أن العملية إنشاء وليست تعديلاً.
+            $this->editingId = null;
+
+            $this->setToast('تم تجهيز بيانات السجل الجديد بنجاح.');
+        } catch (\Throwable $e) {
+            report($e);
+
+            $this->setToast(
+                $e->getMessage(),
+                'error'
+            );
+        }
+    }
+
+    // إلغاء سجل وفق إعدادات الإلغاء الخاصة بالكيان مع التحقق من نطاق المؤسسة.
+
+
+    public function cancelRecord(int $id): void
+    {
+        $cancellation = $this->config['cancellation'] ?? [];
+
+        if (empty($cancellation['enabled'])) {
+            $this->setToast('إلغاء السجل غير مفعّل.', 'error');
+            return;
         }
 
         $pk = $this->config['primary_key'];
-        $record = (array) $this->findScopedRecord($id);
 
-        // التأكد من وجود السجل السابق.
-        if (empty($record[$pk])) {
-            throw new \RuntimeException('السجل المطلوب تجديده غير موجود.');
-        }
+        $statusField = $cancellation['status_field'] ?? null;
+        $cancelledValue = $cancellation['cancelled_value'] ?? null;
+        $previousField = $cancellation['previous_status_field'] ?? null;
+        $dateField = $cancellation['date_field'] ?? null;
 
-        // تجهيز نموذج إنشاء سجل جديد.
-        $this->openRecordModal();
-
-        $fields = $this->config['main_fields'] ?? [];
-
-        // تحديد الحقول المسموح بنسخها.
-        $copyFields = $renewal['copy_fields'] ?? [];
-
-        foreach ($fields as $field) {
-            $key = $field['key'] ?? null;
-
-            if (!$key || !in_array($key, $copyFields, true)) {
-                continue;
-            }
-
-            // عدم نسخ الملفات المرفوعة.
-            if (($field['type'] ?? '') === 'file') {
-                continue;
-            }
-
-            if (array_key_exists($key, $record)) {
-                $this->form[$key] = $record[$key];
-            }
-        }
-
-        // تطبيق القيم الافتراضية للحقول.
-        foreach (($renewal['reset_fields'] ?? []) as $key => $value) {
-            $this->form[$key] = $value === 'auto_generate'
-                ? ''
-                : $value;
-        }
-
-        // ربط السجل الجديد بالسجل السابق.
-        $sourceKey = $renewal['source_key'] ?? null;
-
-        if ($sourceKey) {
-            $this->form[$sourceKey] = $id;
-        }
-
-        // تطبيق قواعد التواريخ.
-        foreach (($renewal['date_rules'] ?? []) as $key => $rule) {
-            if (array_key_exists('value', $rule)) {
-                $this->form[$key] = $rule['value'];
-                continue;
-            }
-
-            $source = $rule['source'] ?? null;
-            $operation = $rule['operation'] ?? null;
-
-            if (!$source || !isset($record[$source])) {
-                continue;
-            }
-
-            if ($operation === 'add_days') {
-                $this->form[$key] = \Carbon\Carbon::parse($record[$source])
-                    ->addDays((int) ($rule['value'] ?? 0))
-                    ->toDateString();
-            }
-        }
-
-        // حساب قيمة العداد وفق الإعدادات.
-        $counter = $renewal['counter'] ?? [];
-        $counterField = $counter['field'] ?? null;
-
-        if ($counterField && ($counter['operation'] ?? null) === 'increment') {
-            $this->form[$counterField] =
-                (int) ($record[$counterField] ?? 0) + 1;
-        }
-
-        // التأكد من أن العملية إنشاء وليست تعديلاً.
-        $this->editingId = null;
-
-        $this->setToast('تم تجهيز بيانات السجل الجديد بنجاح.');
-
-    } catch (\Throwable $e) {
-        report($e);
-
-        $this->setToast(
-            $e->getMessage(),
-            'error'
-        );
-    }
-}
-
-// إلغاء سجل وفق إعدادات الإلغاء الخاصة بالكيان مع التحقق من نطاق المؤسسة.
-
-
-public function cancelRecord(int $id): void
-{
-    $cancellation = $this->config['cancellation'] ?? [];
-
-    if (empty($cancellation['enabled'])) {
-        $this->setToast('إلغاء السجل غير مفعّل.', 'error');
-        return;
-    }
-
-    $pk = $this->config['primary_key'];
-
-    $statusField = $cancellation['status_field'] ?? null;
-    $cancelledValue = $cancellation['cancelled_value'] ?? null;
-    $previousField = $cancellation['previous_status_field'] ?? null;
-    $dateField = $cancellation['date_field'] ?? null;
-
-    try {
-        DB::transaction(function () use (
-            $id,
-            $pk,
-            $statusField,
-            $cancelledValue,
-            $previousField,
-            $dateField,
-            $cancellation
-        ) {
-            $record = $this->entityQuery()
-                ->where($pk, $id)
-                ->lockForUpdate()
-                ->first();
-
-            if (!$record) {
-                throw new \RuntimeException('السجل غير موجود أو لا تملك صلاحية الوصول إليه.');
-            }
-
-            if (
-                !$statusField ||
-                !$previousField ||
-                !\Illuminate\Support\Facades\Schema::hasColumn(
-                    $this->config['table'],
-                    $statusField
-                ) ||
-                !\Illuminate\Support\Facades\Schema::hasColumn(
-                    $this->config['table'],
-                    $previousField
-                )
+        try {
+            DB::transaction(function () use (
+                $id,
+                $pk,
+                $statusField,
+                $cancelledValue,
+                $previousField,
+                $dateField,
+                $cancellation
             ) {
-                throw new \RuntimeException('إعدادات الإلغاء أو أعمدة قاعدة البيانات غير مكتملة.');
-            }
+                $record = $this->entityQuery()
+                    ->where($pk, $id)
+                    ->lockForUpdate()
+                    ->first();
 
-            $currentStatus = $record->{$statusField};
+                if (!$record) {
+                    throw new \RuntimeException('السجل غير موجود أو لا تملك صلاحية الوصول إليه.');
+                }
 
-            if ($currentStatus === $cancelledValue) {
-                throw new \RuntimeException('هذا السجل ملغي بالفعل.');
-            }
+                if (
+                    !$statusField ||
+                    !$previousField ||
+                    !\Illuminate\Support\Facades\Schema::hasColumn(
+                        $this->config['table'],
+                        $statusField
+                    ) ||
+                    !\Illuminate\Support\Facades\Schema::hasColumn(
+                        $this->config['table'],
+                        $previousField
+                    )
+                ) {
+                    throw new \RuntimeException('إعدادات الإلغاء أو أعمدة قاعدة البيانات غير مكتملة.');
+                }
 
-            $allowedStatuses = $cancellation['allowed_statuses'] ?? [];
+                $currentStatus = $record->{$statusField};
 
-            if (!in_array($currentStatus, $allowedStatuses, true)) {
-                throw new \RuntimeException('لا يمكن إلغاء السجل في حالته الحالية.');
-            }
+                if ($currentStatus === $cancelledValue) {
+                    throw new \RuntimeException('هذا السجل ملغي بالفعل.');
+                }
 
-            $payload = [
-                $previousField => $currentStatus,
-                $statusField   => $cancelledValue,
-            ];
+                $allowedStatuses = $cancellation['allowed_statuses'] ?? [];
 
-            if (
-                $dateField &&
-                \Illuminate\Support\Facades\Schema::hasColumn(
-                    $this->config['table'],
-                    $dateField
-                )
-            ) {
-                $payload[$dateField] = now();
-            }
+                if (!in_array($currentStatus, $allowedStatuses, true)) {
+                    throw new \RuntimeException('لا يمكن إلغاء السجل في حالته الحالية.');
+                }
 
-            $this->entityQuery()
-                ->where($pk, $id)
-                ->update($payload);
-        });
+                $payload = [
+                    $previousField => $currentStatus,
+                    $statusField   => $cancelledValue,
+                ];
 
-        $this->selectedId = $id;
+                if (
+                    $dateField &&
+                    \Illuminate\Support\Facades\Schema::hasColumn(
+                        $this->config['table'],
+                        $dateField
+                    )
+                ) {
+                    $payload[$dateField] = now();
+                }
 
-        $this->setToast('تم إلغاء السجل بنجاح. يمكنك التراجع عن الإلغاء.', 'success');
+                $this->entityQuery()
+                    ->where($pk, $id)
+                    ->update($payload);
+            });
 
-    } catch (\Throwable $e) {
-        $this->setToast($e->getMessage(), 'error');
+            $this->selectedId = $id;
+
+            $this->setToast('تم إلغاء السجل بنجاح. يمكنك التراجع عن الإلغاء.', 'success');
+        } catch (\Throwable $e) {
+            $this->setToast($e->getMessage(), 'error');
+        }
     }
-}
 
-/**
- * استعادة الحالة السابقة للسجل وإلغاء أثر عملية الإلغاء.
- */
-public function undoCancellation(int $id): void
-{
-    $cancellation = $this->config['cancellation'] ?? [];
+    /**
+     * استعادة الحالة السابقة للسجل وإلغاء أثر عملية الإلغاء.
+     */
+    public function undoCancellation(int $id): void
+    {
+        $cancellation = $this->config['cancellation'] ?? [];
 
-    if (empty($cancellation['enabled'])) {
-        $this->setToast('التراجع عن الإلغاء غير مفعّل.', 'error');
-        return;
-    }
+        if (empty($cancellation['enabled'])) {
+            $this->setToast('التراجع عن الإلغاء غير مفعّل.', 'error');
+            return;
+        }
 
-    $pk = $this->config['primary_key'];
+        $pk = $this->config['primary_key'];
 
-    $statusField = $cancellation['status_field'] ?? null;
-    $cancelledValue = $cancellation['cancelled_value'] ?? null;
-    $previousField = $cancellation['previous_status_field'] ?? null;
-    $dateField = $cancellation['date_field'] ?? null;
+        $statusField = $cancellation['status_field'] ?? null;
+        $cancelledValue = $cancellation['cancelled_value'] ?? null;
+        $previousField = $cancellation['previous_status_field'] ?? null;
+        $dateField = $cancellation['date_field'] ?? null;
 
-    try {
-        DB::transaction(function () use (
-            $id,
-            $pk,
-            $statusField,
-            $cancelledValue,
-            $previousField,
-            $dateField
-        ) {
-            $record = $this->entityQuery()
-                ->where($pk, $id)
-                ->lockForUpdate()
-                ->first();
-
-            if (!$record) {
-                throw new \RuntimeException('السجل غير موجود أو لا تملك صلاحية الوصول إليه.');
-            }
-
-            if (
-                !$statusField ||
-                !$previousField ||
-                !\Illuminate\Support\Facades\Schema::hasColumn(
-                    $this->config['table'],
-                    $statusField
-                ) ||
-                !\Illuminate\Support\Facades\Schema::hasColumn(
-                    $this->config['table'],
-                    $previousField
-                )
+        try {
+            DB::transaction(function () use (
+                $id,
+                $pk,
+                $statusField,
+                $cancelledValue,
+                $previousField,
+                $dateField
             ) {
-                throw new \RuntimeException('إعدادات التراجع أو أعمدة قاعدة البيانات غير مكتملة.');
-            }
+                $record = $this->entityQuery()
+                    ->where($pk, $id)
+                    ->lockForUpdate()
+                    ->first();
 
-            if ($record->{$statusField} !== $cancelledValue) {
-                throw new \RuntimeException('السجل ليس ملغياً.');
-            }
+                if (!$record) {
+                    throw new \RuntimeException('السجل غير موجود أو لا تملك صلاحية الوصول إليه.');
+                }
 
-            $previousStatus = $record->{$previousField};
+                if (
+                    !$statusField ||
+                    !$previousField ||
+                    !\Illuminate\Support\Facades\Schema::hasColumn(
+                        $this->config['table'],
+                        $statusField
+                    ) ||
+                    !\Illuminate\Support\Facades\Schema::hasColumn(
+                        $this->config['table'],
+                        $previousField
+                    )
+                ) {
+                    throw new \RuntimeException('إعدادات التراجع أو أعمدة قاعدة البيانات غير مكتملة.');
+                }
 
-            if ($previousStatus === null || $previousStatus === '') {
-                throw new \RuntimeException('الحالة السابقة غير محفوظة، لا يمكن التراجع.');
-            }
+                if ($record->{$statusField} !== $cancelledValue) {
+                    throw new \RuntimeException('السجل ليس ملغياً.');
+                }
 
-            $payload = [
-                $statusField   => $previousStatus,
-                $previousField => null,
-            ];
+                $previousStatus = $record->{$previousField};
 
-            if (
-                $dateField &&
-                \Illuminate\Support\Facades\Schema::hasColumn(
-                    $this->config['table'],
-                    $dateField
-                )
-            ) {
-                $payload[$dateField] = null;
-            }
+                if ($previousStatus === null || $previousStatus === '') {
+                    throw new \RuntimeException('الحالة السابقة غير محفوظة، لا يمكن التراجع.');
+                }
 
-            $this->entityQuery()
-                ->where($pk, $id)
-                ->update($payload);
-        });
+                $payload = [
+                    $statusField   => $previousStatus,
+                    $previousField => null,
+                ];
 
-        $this->selectedId = $id;
+                if (
+                    $dateField &&
+                    \Illuminate\Support\Facades\Schema::hasColumn(
+                        $this->config['table'],
+                        $dateField
+                    )
+                ) {
+                    $payload[$dateField] = null;
+                }
 
-        $this->setToast('تم التراجع عن الإلغاء واستعادة الحالة السابقة.', 'success');
+                $this->entityQuery()
+                    ->where($pk, $id)
+                    ->update($payload);
+            });
 
-    } catch (\Throwable $e) {
-        $this->setToast($e->getMessage(), 'error');
+            $this->selectedId = $id;
+
+            $this->setToast('تم التراجع عن الإلغاء واستعادة الحالة السابقة.', 'success');
+        } catch (\Throwable $e) {
+            $this->setToast($e->getMessage(), 'error');
+        }
     }
-}
 
 
     // إغلاق نموذج السجل الرئيسي ومسح الملفات المؤقتة وأخطاء التحقق.
@@ -1582,187 +1872,279 @@ public function undoCancellation(int $id): void
         $this->resetValidation();
     }
 
-   
-// التحقق من بيانات السجل ورفع ملفاته ثم إنشاء السجل أو تحديثه داخل المؤسسة الحالية.
-public function saveRecord(): void
-{
-    $stored = [];
-    $this->normalizeCoordinates();
 
-    try {
-        $table = $this->config['table'];
-        $pk = $this->config['primary_key'];
-        $fields = $this->config['main_fields'] ?? [];
+    // التحقق من بيانات السجل ورفع ملفاته ثم إنشاء السجل أو تحديثه داخل المؤسسة الحالية.
 
-        $existing = $this->editingId
-            ? (array) $this->findScopedRecord($this->editingId)
-            : [];
+    public function saveRecord(): void
+    {
+        $stored = [];
+        $this->normalizeCoordinates();
 
-        // التحقق من الحقول وإعداد بيانات السجل للحفظ.
-        $payload = $this->validateConfiguredFields(
-            $this->form,
-            $fields,
-            $table,
-            true
-        );
+        try {
+            $table = $this->config['table'];
+            $pk = $this->config['primary_key'];
+            $fields = $this->config['main_fields'] ?? [];
 
-        // توليد قيم الحقول المعرّفة للتوليد التلقائي مع الحفاظ على قيمتها عند التعديل.
-        foreach ($fields as $field) {
-            $key = $field['key'] ?? null;
-            $generation = $field['auto_generate'] ?? [];
+            $existing = $this->editingId
+                ? (array) $this->findScopedRecord($this->editingId)
+                : [];
 
-            if (!$key || empty($generation['enabled'])) {
-                continue;
-            }
+            // التحقق من الحقول وإعداد بيانات السجل للحفظ.
+            $payload = $this->validateConfiguredFields(
+                $this->form,
+                $fields,
+                $table,
+                true
+            );
 
-            if ($this->editingId) {
-                if (array_key_exists($key, $existing)) {
-                    $payload[$key] = $existing[$key];
+            // تطبيق إعدادات الملكية المعرفة للكيان.
+            $ownership = $this->config['ownership'] ?? [];
+
+            if (!empty($ownership['enabled'])) {
+
+                $typeField = $ownership['type_field'] ?? 'ownership_type';
+                $foreignKey = $ownership['foreign_key'] ?? 'owner_id';
+
+                $organizationValue = $ownership['organization_value'] ?? 'organization';
+                $ownerValue = $ownership['owner_value'] ?? 'owner';
+
+                $ownershipType = $this->form[$typeField]
+                    ?? $ownership['default']
+                    ?? null;
+
+                // التحقق من نوع الملكية.
+                if (!in_array($ownershipType, [
+                    $organizationValue,
+                    $ownerValue,
+                ], true)) {
+                    throw ValidationException::withMessages([
+                        $typeField => 'يرجى تحديد نوع ملكية صحيح.',
+                    ]);
                 }
-            } else {
-                $payload[$key] = $this->generateConfiguredFieldValue(
-                    $table,
-                    $key,
-                    $generation
-                );
+
+                // الحالة الأولى: المبنى تابع للمؤسسة مباشرة.
+                if ($ownershipType === $organizationValue) {
+
+                    $payload[$foreignKey] = null;
+                }
+
+                // الحالة الثانية: المبنى تابع لأحد الملاك.
+                elseif ($ownershipType === $ownerValue) {
+
+                    $ownerId = $payload[$foreignKey] ?? null;
+
+                    if (empty($ownerId)) {
+                        throw ValidationException::withMessages([
+                            $foreignKey => 'يجب اختيار مالك المبنى.',
+                        ]);
+                    }
+
+                    $lookup = $this->config['lookups'][$foreignKey] ?? [];
+
+                    $ownerTable = $lookup['table'] ?? null;
+                    $ownerPrimaryKey = $lookup['key'] ?? null;
+                    $organizationColumn = $lookup['organization_column']
+                        ?? 'organization_id';
+
+                    if (!$ownerTable || !$ownerPrimaryKey) {
+                        throw new AuthorizationException(
+                            'إعدادات التحقق من المالك غير مكتملة.'
+                        );
+                    }
+
+                    // التحقق من وجود أعمدة جدول المالك.
+                    if (
+                        !Schema::hasColumn($ownerTable, $ownerPrimaryKey) ||
+                        !Schema::hasColumn($ownerTable, $organizationColumn)
+                    ) {
+                        throw new AuthorizationException(
+                            'تعذر التحقق من بيانات المالك ونطاق المؤسسة.'
+                        );
+                    }
+
+                    // البحث عن المالك ضمن المؤسسة الحالية فقط.
+                    $ownerQuery = DB::table($ownerTable)
+                        ->where($ownerPrimaryKey, $ownerId)
+                        ->where($organizationColumn, $this->organizationId);
+
+                    // استبعاد الملاك المحذوفين ناعماً عند توفر العمود.
+                    $deletedAt = $lookup['deleted_at_column'] ?? 'deleted_at';
+
+                    if (
+                        !empty($lookup['soft_deletes']) &&
+                        Schema::hasColumn($ownerTable, $deletedAt)
+                    ) {
+                        $ownerQuery->whereNull($deletedAt);
+                    }
+
+                    if (!$ownerQuery->exists()) {
+                        throw ValidationException::withMessages([
+                            $foreignKey => 'المالك المحدد غير موجود أو لا يتبع المؤسسة الحالية.',
+                        ]);
+                    }
+                }
             }
-        }
 
-        // تخزين الملفات المرفوعة وفق إعدادات حقول الكيان.
-        $filePayload = $this->storeConfiguredUploads(
-            $fields,
-            'mainUploads',
-            $this->editingId === null,
-            $existing,
-            'main',
-            $stored
-        );
+            // توليد قيم الحقول المعرّفة للتوليد التلقائي مع الحفاظ على قيمتها عند التعديل.
+            foreach ($fields as $field) {
+                $key = $field['key'] ?? null;
+                $generation = $field['auto_generate'] ?? [];
 
-        $payload = array_merge($payload, $filePayload);
+                if (!$key || empty($generation['enabled'])) {
+                    continue;
+                }
 
-        // تسجيل معلومات تشخيص ملفات المستندات والتحقق من صلاحية JSON دون استخدام دوال غير مدعومة في PHP 8.2.
-        \Log::debug('UNITS DOCUMENTS DEBUG', [
-            'documents_value' => $payload['documents'] ?? 'MISSING',
-            'documents_type' => gettype($payload['documents'] ?? null),
-            'documents_json_valid' => isset($payload['documents'])
-                ? (function ($value) {
-                    json_decode((string) $value);
-                    return json_last_error() === JSON_ERROR_NONE;
-                })($payload['documents'])
-                : null,
-            'file_payload' => $filePayload,
-        ]);
-
-        // تطبيق قيم الحالة وفق إعدادات الحقول والجدول.
-        $this->applyStatusToPayload(
-            $payload,
-            $this->form,
-            $fields,
-            $table
-        );
-
-        // التحقق من نطاق المؤسسة وإسناد المؤسسة الحالية للسجل.
-        $tenant = $this->tenantConfig();
-
-        if ($tenant['type'] === 'direct') {
-            $payload[$tenant['column']] = $this->organizationId;
-
-        } elseif ($tenant['type'] === 'related') {
-            $foreign = $tenant['path'][0]['foreign_key'] ?? null;
-
-            if (!$foreign || empty($payload[$foreign])) {
-                if (!$this->editingId) {
-                    throw new AuthorizationException(
-                        'يجب تحديد السجل المرتبط بالمؤسسة.'
+                if ($this->editingId) {
+                    if (array_key_exists($key, $existing)) {
+                        $payload[$key] = $existing[$key];
+                    }
+                } else {
+                    $payload[$key] = $this->generateConfiguredFieldValue(
+                        $table,
+                        $key,
+                        $generation
                     );
                 }
-            } else {
-                $this->validateRelatedForeignKey(
-                    $tenant,
-                    $payload[$foreign]
-                );
-            }
-        }
-
-        // التحقق من صحة السجلات المرتبطة ونطاقها قبل الحفظ.
-        $this->validateLookupFields($fields, $payload);
-
-        // تحديث تاريخ آخر تعديل عند توفر العمود في الجدول.
-        if (Schema::hasColumn($table, 'updated_at')) {
-            $payload['updated_at'] = now();
-        }
-
-        // تنفيذ عملية الإنشاء أو التحديث داخل معاملة قاعدة البيانات.
-        $savedId = DB::transaction(function () use (
-            $table,
-            $pk,
-            $payload,
-            $existing
-        ) {
-            if ($this->editingId) {
-                $this->entityQuery()
-                    ->where($pk, $this->editingId)
-                    ->update($payload);
-
-                return $this->editingId;
             }
 
-            // إضافة تاريخ الإنشاء عند توفر العمود.
-            if (Schema::hasColumn($table, 'created_at')) {
-                $payload['created_at'] = now();
-            }
-
-            return (int) DB::table($table)->insertGetId(
-                $payload,
-                $pk
+            // تخزين الملفات المرفوعة وفق إعدادات حقول الكيان.
+            $filePayload = $this->storeConfiguredUploads(
+                $fields,
+                'mainUploads',
+                $this->editingId === null,
+                $existing,
+                'main',
+                $stored
             );
-        });
 
-        // حذف الملفات القديمة التي استُبدلت بعد نجاح الحفظ.
-        $this->deleteReplacedUploads(
-            $fields,
-            $existing,
-            $filePayload,
-            'main'
-        );
+            $payload = array_merge($payload, $filePayload);
 
-        // تحديث حالة الواجهة بعد نجاح العملية.
-        $this->selectedId = (int) $savedId;
-        $this->showRecordModal = false;
-        $this->mainUploads = [];
-        $this->editingId = null;
-        $this->form = [];
+            // تسجيل معلومات تشخيص ملفات المستندات والتحقق من صلاحية JSON.
+            Log::debug('UNITS DOCUMENTS DEBUG', [
+                'documents_value' => $payload['documents'] ?? 'MISSING',
+                'documents_type' => gettype($payload['documents'] ?? null),
+                'documents_json_valid' => isset($payload['documents'])
+                    ? (function ($value) {
+                        json_decode((string) $value);
+                        return json_last_error() === JSON_ERROR_NONE;
+                    })($payload['documents'])
+                    : null,
+                'file_payload' => $filePayload,
+            ]);
 
-        // عرض رسالة نجاح وإعادة الصفحة إلى بدايتها.
-        $this->setToast(
-            $existing
-                ? 'تم تحديث البيانات بنجاح.'
-                : 'تمت إضافة البيانات بنجاح.'
-        );
+            // تطبيق قيم الحالة وفق إعدادات الحقول والجدول.
+            $this->applyStatusToPayload(
+                $payload,
+                $this->form,
+                $fields,
+                $table
+            );
 
-        $this->resetPage();
+            // التحقق من نطاق المؤسسة وإسناد المؤسسة الحالية للسجل.
+            $tenant = $this->tenantConfig();
 
-    } catch (ValidationException $e) {
-        // التراجع عن الملفات المخزنة عند فشل التحقق.
-        $this->rollbackStoredUploads($stored);
+            if ($tenant['type'] === 'direct') {
 
-        throw $e;
+                $payload[$tenant['column']] = $this->organizationId;
+            } elseif ($tenant['type'] === 'related') {
 
-    } catch (Throwable $e) {
-        // التراجع عن الملفات المخزنة وتسجيل الخطأ.
-        $this->rollbackStoredUploads($stored);
+                $foreign = $tenant['path'][0]['foreign_key'] ?? null;
 
-        report($e);
+                if (!$foreign || empty($payload[$foreign])) {
 
-        $this->setToast(
-            $e instanceof AuthorizationException
-                ? $e->getMessage()
-                : 'تعذر حفظ البيانات. راجع سجل الأخطاء.',
-            'error'
-        );
+                    if (!$this->editingId) {
+                        throw new AuthorizationException(
+                            'يجب تحديد السجل المرتبط بالمؤسسة.'
+                        );
+                    }
+                } else {
+
+                    $this->validateRelatedForeignKey(
+                        $tenant,
+                        $payload[$foreign]
+                    );
+                }
+            }
+
+            // التحقق من صحة السجلات المرتبطة ونطاقها قبل الحفظ.
+            $this->validateLookupFields($fields, $payload);
+
+            // تحديث تاريخ آخر تعديل عند توفر العمود.
+            if (Schema::hasColumn($table, 'updated_at')) {
+                $payload['updated_at'] = now();
+            }
+
+            // تنفيذ عملية الإنشاء أو التحديث داخل معاملة قاعدة البيانات.
+            $savedId = DB::transaction(function () use (
+                $table,
+                $pk,
+                $payload,
+                $existing
+            ) {
+                if ($this->editingId) {
+
+                    $this->entityQuery()
+                        ->where($pk, $this->editingId)
+                        ->update($payload);
+
+                    return $this->editingId;
+                }
+
+                // إضافة تاريخ الإنشاء عند توفر العمود.
+                if (Schema::hasColumn($table, 'created_at')) {
+                    $payload['created_at'] = now();
+                }
+
+                return (int) DB::table($table)->insertGetId(
+                    $payload,
+                    $pk
+                );
+            });
+
+            // حذف الملفات القديمة التي استُبدلت بعد نجاح الحفظ.
+            $this->deleteReplacedUploads(
+                $fields,
+                $existing,
+                $filePayload,
+                'main'
+            );
+
+            // تحديث حالة الواجهة بعد نجاح العملية.
+            $this->selectedId = (int) $savedId;
+            $this->showRecordModal = false;
+            $this->mainUploads = [];
+            $this->editingId = null;
+            $this->form = [];
+
+            // عرض رسالة نجاح وإعادة الصفحة إلى بدايتها.
+            $this->setToast(
+                $existing
+                    ? 'تم تحديث البيانات بنجاح.'
+                    : 'تمت إضافة البيانات بنجاح.'
+            );
+
+            $this->resetPage();
+        } catch (ValidationException $e) {
+
+            // التراجع عن الملفات المخزنة عند فشل التحقق.
+            $this->rollbackStoredUploads($stored);
+
+            throw $e;
+        } catch (Throwable $e) {
+
+            // التراجع عن الملفات المخزنة وتسجيل الخطأ.
+            $this->rollbackStoredUploads($stored);
+
+            report($e);
+
+            $this->setToast(
+                $e instanceof AuthorizationException
+                    ? $e->getMessage()
+                    : 'تعذر حفظ البيانات. راجع سجل الأخطاء.',
+                'error'
+            );
+        }
     }
-}
-
 
     // فتح نافذة تأكيد حذف السجل بعد التحقق من انتمائه للمؤسسة الحالية.
     public function openDeleteModal(int $id): void
@@ -1770,6 +2152,143 @@ public function saveRecord(): void
         $this->findScopedRecord($id);
         $this->pendingDeleteId = $id;
         $this->showDeleteModal = true;
+    }
+
+
+    /**
+     * تفعيل سجل بشكل عام لجميع الكيانات.
+     */
+    public function activateRecord(int $id): void
+    {
+        try {
+            // إعدادات الحالة الخاصة بالكيان الحالي
+            $statusConfig = $this->config['status'] ?? [];
+
+            $statusColumn = $statusConfig['column'] ?? 'status';
+
+            // القيمة التي تمثل الحالة النشطة
+            $activeValues = $statusConfig['active_values'] ?? [];
+
+            if (!is_array($activeValues) || empty($activeValues)) {
+                $this->dispatch(
+                    'grid-error',
+                    message: 'لم يتم تحديد حالات التفعيل لهذا الكيان.'
+                );
+
+                return;
+            }
+
+            $activeValue = reset($activeValues);
+
+            // التحقق من صلاحية الوصول إلى السجل
+            $this->authorizeRecord($id);
+
+            // المفتاح الأساسي للكيان
+            $primaryKey = $this->resolvePrimaryKey();
+
+            // جلب السجل من الاستعلام المعزول حسب المؤسسة
+            $record = $this->baseQuery()
+                ->where($primaryKey, $id)
+                ->first();
+
+            if (!$record) {
+                $this->dispatch(
+                    'grid-error',
+                    message: 'السجل غير موجود أو لا تملك صلاحية الوصول إليه.'
+                );
+
+                return;
+            }
+
+            // الحالة الحالية
+            $currentStatus = $record->{$statusColumn} ?? null;
+
+            // منع إعادة تفعيل السجل النشط
+            if ((string) $currentStatus === (string) $activeValue) {
+                $this->dispatch(
+                    'grid-error',
+                    message: 'السجل نشط بالفعل.'
+                );
+
+                return;
+            }
+
+            /*
+         * الحالات التي يسمح بالانتقال منها إلى الحالة النشطة.
+         * الأفضل تحديدها صراحةً في إعدادات كل كيان.
+         */
+            $allowedStatuses = $statusConfig['activation_allowed_values'] ?? null;
+
+            if (!is_array($allowedStatuses) || empty($allowedStatuses)) {
+                $inactiveValues = $statusConfig['inactive_values'] ?? [];
+
+                // استبعاد الحالات النهائية التي لا ينبغي إحياؤها تلقائياً
+                $forbiddenStatuses = [
+                    'blocked',
+                    'terminated',
+                    'expired',
+                    'renewed',
+                    'cancelled',
+                    'deleted',
+                ];
+
+                $allowedStatuses = array_values(array_filter(
+                    $inactiveValues,
+                    fn($value) => !in_array(
+                        (string) $value,
+                        $forbiddenStatuses,
+                        true
+                    )
+                ));
+            }
+
+            if (
+                !empty($allowedStatuses) &&
+                !in_array((string) $currentStatus, array_map('strval', $allowedStatuses), true)
+            ) {
+                $this->dispatch(
+                    'grid-error',
+                    message: 'لا يمكن تفعيل السجل من حالته الحالية.'
+                );
+
+                return;
+            }
+
+            // تحديث السجل داخل نطاق المؤسسة الحالية
+            $updated = $this->baseQuery()
+                ->where($primaryKey, $id)
+                ->where($statusColumn, $currentStatus)
+                ->update([
+                    $statusColumn => $activeValue,
+                    'updated_at' => now(),
+                ]);
+
+            if (!$updated) {
+                $this->dispatch(
+                    'grid-error',
+                    message: 'تعذر تفعيل السجل، ربما تم تحديثه من مستخدم آخر.'
+                );
+
+                return;
+            }
+
+            // تحديث السجل المحدد في الواجهة
+            $this->selectedId = $id;
+
+            $this->toastMessage = 'تم تفعيل السجل بنجاح.';
+            $this->toastType = 'success';
+
+            // إشعار الواجهة بتحديث البيانات
+            $this->dispatch('uf-data-updated');
+        } catch (\Throwable $e) {
+
+            report($e);
+
+            $this->dispatch(
+                'grid-error',
+                message: 'حدث خطأ أثناء تفعيل السجل.'
+            );
+        }
     }
 
     // حذف السجل المحدد حذفاً ناعماً أو نهائياً حسب إعدادات الكيان.
@@ -3010,7 +3529,6 @@ public function saveRecord(): void
             $this->form[$field] = $value;
         }
     }
-
     public function updatedForm($value, $key): void
     {
         $this->resetValidation($key);
@@ -3032,7 +3550,7 @@ public function saveRecord(): void
     }
 
 
-    // تجهيز بيانات الصفحة وإرسال السجلات والإحصائيات والعلاقات إلى واجهة Blade.
+
     public function render(): View
     {
         $records = $this->records;
@@ -3040,6 +3558,7 @@ public function saveRecord(): void
         $selectedChildren = $this->selectedChildren;
         $stats = $this->stats;
         $lookups = $this->lookups;
+
         $tenant = $this->tenantConfig();
         $displayValues = [];
 
@@ -3053,22 +3572,43 @@ public function saveRecord(): void
                 $field = $definition['field'] ?? null;
 
                 if ($field) {
-                    $displayValues[$field] = $this->displayValue($selectedRecord, $field);
+                    $displayValues[$field] = $this->displayValue(
+                        $selectedRecord,
+                        $field
+                    );
                 }
             }
         }
 
-
-        return view('front-organizations.livewire.shared.universal-form', [
+        $data = [
             'records' => $records,
             'selectedRecord' => $selectedRecord,
             'selectedChildren' => $selectedChildren,
             'stats' => $stats,
             'lookups' => $lookups,
             'displayValues' => $displayValues,
-            'tenantManagedColumn' => $tenant['type'] === 'direct' ? ($tenant['column'] ?? null) : null,
+
+            'tenantManagedColumn' => $tenant['type'] === 'direct'
+                ? ($tenant['column'] ?? null)
+                : null,
+
             'componentId' => $this->getId(),
             'childSearch' => $this->childSearch,
-        ]);
+        ];
+
+        // السماح بملفي العرض المحددين فقط
+        $allowedViews = [
+            'universal-form',
+            'generic-grid',
+        ];
+
+        $selectedView = in_array($this->viewName, $allowedViews, true)
+            ? $this->viewName
+            : 'universal-form';
+
+        return view(
+            'front-organizations.livewire.shared.' . $selectedView,
+            $data
+        );
     }
 }

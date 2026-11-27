@@ -1,6 +1,7 @@
 <div>
     {{--  قائمه المستاجرين  --}}
     @livewire('front-organizations.shared.universal-form', [
-        'entityKey' => 'contracts'
+        'entityKey' => 'contracts',
+        'viewName'  => 'universal-form'
     ])
 </div>

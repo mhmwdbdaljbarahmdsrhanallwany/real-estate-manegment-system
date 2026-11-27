@@ -1,6 +1,6 @@
 <div>
-    {{--  قائمه المستاجرين  --}}
-    @livewire('front-organizations.shared.generic-grid', [
-        'entityKey' => 'tenants'
+    @livewire('front-organizations.shared.universal-form', [
+        'entityKey' => 'tenants',
+        'viewName' => 'generic-grid',
     ])
 </div>

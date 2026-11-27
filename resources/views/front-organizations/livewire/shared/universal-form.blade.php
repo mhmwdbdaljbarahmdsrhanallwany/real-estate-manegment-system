@@ -1,7 +1,3 @@
-{{-- ============================================================
-UniversalForm — Blade View
-يجب أن يكون للمكوّن عنصر جذري واحد فقط (Livewire 4)
-============================================================ --}}
 
 @if(!empty($config['location_picker']['enabled']))
 @assets
@@ -15,36 +11,31 @@ UniversalForm — Blade View
 <div class="uf-wrapper" wire:key="uf-wrapper-{{ $entityKey }}">
 
   @php
-  $ufScriptPath = app_path(
-  'Http/Livewire/FrontOrganizations/Shared/UniversalForm/scripts.js'
-  );
+ 
 
   // تحديد علاقة hasMany القابلة للإدارة؛ علاقات belongsTo للعرض فقط.
-  $firstRelKey = null;
-  $firstRel = null;
+  $firstRelKey = null; //يحتفظ باسم العلاقة
+  $firstRel = null;   //يحتفظ بإعدادات العلاقة
 
   foreach (($config['relations'] ?? []) as $relationKey => $relationConfig) {
-  if (
-  !empty($relationConfig['enabled']) &&
-  ($relationConfig['type'] ?? 'hasMany') === 'hasMany'
-  ) {
+  if (!empty($relationConfig['enabled']) && ($relationConfig['type'] ?? 'hasMany') === 'hasMany'){
   $firstRelKey = $relationKey;
-  $firstRel = $relationConfig;
+  $firstRel    = $relationConfig;
   break;
   }
   }
 
   $hasChildRelation = $firstRel !== null;
 
-  $detailsUi = $config['ui']['details'] ?? [];
-  $listUi = $config['ui']['list'] ?? [];
-  $relationUi = $config['ui']['relation'] ?? [];
-  $location = $config['location_picker'] ?? [];
+  $detailsUi        = $config['ui']['details'] ?? [];
+  $listUi           = $config['ui']['list'] ?? [];
+  $relationUi       = $config['ui']['relation'] ?? [];
+  $location         = $config['location_picker'] ?? [];
 
-  $latField = $location['latitude_field'] ?? 'latitude';
-  $lngField = $location['longitude_field'] ?? 'longitude';
+  $latField         = $location['latitude_field'] ?? 'latitude';
+  $lngField         = $location['longitude_field'] ?? 'longitude';
 
-  $nameField = $config['name_field'] ?? $config['primary_key'];
+  $nameField        = $config['name_field'] ?? $config['primary_key'];
   @endphp
 
   {{-- Livewire يتولى البيانات والعمليات؛ لا يتم تحميل scripts.js القديم. --}}
@@ -2104,7 +2095,7 @@ UniversalForm — Blade View
 
   <div class="content-area">
 
-    {{-- ========== Toolbar ========== --}}
+    {{-- ========== الشريط العلوي ========== --}}
     <div class="page-toolbar">
       <div class="toolbar-title">
         <div class="toolbar-icon">
@@ -2113,7 +2104,7 @@ UniversalForm — Blade View
 
         <div class="toolbar-text">
           <h1>{{ $config['title'] ?? '' }}</h1>
-          <p>{{ $config['subtitle'] ?? '' }}</p>
+          <p> {{ $config['subtitle'] ?? '' }}</p>
         </div>
       </div>
 
@@ -2145,12 +2136,20 @@ UniversalForm — Blade View
 
       $dateFilters = array_filter(
       $config['filters'],
-      fn($f) => ($f['type'] ?? '') === 'date'
+      fn($f) => in_array(
+      $f['type'] ?? '',
+      ['date', 'date_range'],
+      true
+      )
       );
 
       $otherFilters = array_filter(
       $config['filters'],
-      fn($f) => !in_array($f['type'] ?? '', ['search', 'date'])
+      fn($f) => !in_array(
+      $f['type'] ?? '',
+      ['search', 'date', 'date_range'],
+      true
+      )
       );
       @endphp
 
@@ -2208,9 +2207,41 @@ UniversalForm — Blade View
         @endforeach
       </div>
 
+
       @if(!empty($dateFilters))
       <div class="filters-row">
+
         @foreach($dateFilters as $f)
+
+        @if(($f['type'] ?? '') === 'date_range')
+
+        @php
+        $fromKey = $f['from_key'] ?? ($f['key'] . '_from');
+        $toKey = $f['to_key'] ?? ($f['key'] . '_to');
+        @endphp
+
+        <div class="filter-item">
+          <label class="filter-label">
+            <i class="{{ $f['icon'] ?? 'fas fa-calendar' }}"></i>
+            {{ $f['label'] ?? ' من تاريخ' }}
+          </label>
+
+          <input type="date" class="filter-control" id="filter{{ ucfirst($fromKey) }}"
+            wire:model.live="filters.{{ $fromKey }}">
+        </div>
+
+        <div class="filter-item">
+          <label class="filter-label">
+            <i class="fas fa-calendar-check"></i>
+            {{ $f['label'] ?? ' إلى تاريخ' }}
+          </label>
+
+          <input type="date" class="filter-control" id="filter{{ ucfirst($toKey) }}"
+            wire:model.live="filters.{{ $toKey }}">
+        </div>
+
+        @else
+
         <div class="filter-item">
           <label class="filter-label">
             <i class="{{ $f['icon'] ?? 'fas fa-calendar' }}"></i>
@@ -2220,6 +2251,9 @@ UniversalForm — Blade View
           <input type="date" class="filter-control" id="filter{{ ucfirst($f['key']) }}"
             wire:model.live="filters.{{ $f['key'] }}">
         </div>
+
+        @endif
+
         @endforeach
 
         <div class="filter-actions">
@@ -2228,6 +2262,7 @@ UniversalForm — Blade View
             مسح
           </button>
         </div>
+
       </div>
       @else
       <div class="filters-row">
@@ -2239,6 +2274,7 @@ UniversalForm — Blade View
         </div>
       </div>
       @endif
+
     </div>
     @endif
 
@@ -2311,7 +2347,7 @@ UniversalForm — Blade View
               {{-- عرض التفاصيل --}}
               @if(!empty($config['actions']['view']))
               <button type="button" class="owner-hover-action view"
-                wire:click.stop="selectRecord({{ $record->{$config['primary_key']} }})" title="عرض جميع تفاصيل العقد">
+                wire:click.stop="selectRecord({{ $record->{$config['primary_key']} }})" title="عرض جميع تفاصيل ">
                 <i class="fas fa-eye"></i>
               </button>
               @endif
@@ -2496,8 +2532,8 @@ UniversalForm — Blade View
               @endif
               {{-- تفعيل العقد --}}
               @if(!empty($config['actions']['activate']) && ($record->status ?? null) === 'draft')
-              <button type="button" class="owner-hover-action restore"
-                wire:click.stop="activateRecord({{ $recordId }})" title="تفعيل العقد">
+              <button type="button" class="owner-hover-action restore" wire:click.stop="activateRecord({{ $recordId }})"
+                title="تفعيل العقد">
                 <i class="fas fa-circle-check"></i>
               </button>
               @endif
@@ -2721,7 +2757,7 @@ UniversalForm — Blade View
 
             @if(!empty($config['ui']['details']['notes_field']))
             <div class="section-card">
-              <div class="section-card-header">
+              <div class="section-card-header ">
                 <i class="fas fa-note-sticky section-icon"></i>
                 <h3>ملاحظات</h3>
               </div>
@@ -2744,7 +2780,7 @@ UniversalForm — Blade View
 
             @if(count($storedFileFields))
             <div class="section-card">
-              <div class="section-card-header">
+              <div class="section-card-header $config['ui']['details']['notes_field']['color']">
                 <i class="fas fa-paperclip section-icon"></i>
                 <h3>الصور والملفات</h3>
               </div>
@@ -2808,7 +2844,7 @@ UniversalForm — Blade View
   </div>
 
   {{-- ============================================================
-  Modal: Save Record (data / Main Record)
+  إضافة وتعديل السجل الرئيسي
   ============================================================ --}}
   <div class="modal-overlay {{ $showRecordModal ? 'show' : '' }}" id="ownerModal"
     aria-hidden="{{ $showRecordModal ? 'false' : 'true' }}">
@@ -2864,6 +2900,27 @@ UniversalForm — Blade View
             @endphp
 
             @if($this->isTenantManagedField($fieldKey))
+            @continue
+            @endif
+            @php
+            $ownership = $config['ownership'] ?? [];
+
+            $ownershipEnabled = !empty($ownership['enabled']);
+
+            $ownershipTypeField = $ownership['type_field'] ?? 'ownership_type';
+
+            $ownershipForeignKey = $ownership['foreign_key'] ?? 'owner_id';
+
+            $ownershipOwnerValue = $ownership['owner_value'] ?? 'owner';
+
+            $currentOwnershipType = $this->form[$ownershipTypeField]
+            ?? ($ownership['default'] ?? 'organization');
+
+            $isOwnershipField = $ownershipEnabled
+            && $fieldKey === $ownershipForeignKey;
+            @endphp
+
+            @if($isOwnershipField && $currentOwnershipType !== $ownershipOwnerValue)
             @continue
             @endif
 
